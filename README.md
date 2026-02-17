@@ -19,33 +19,35 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 
 ## 📂 Knowledge Domains
 
-| # | Domain | Type | Files | Focus |
-|---|--------|------|-------|-------|
-| 01 | [Distributed Systems & MassTransit](./01-Distributed-Systems-and-MassTransit/) | Interview + Deep Dive | 8 | Event-driven architecture, RabbitMQ, Sagas, Observability |
-| 02 | [REST API & GraphQL](./02-REST-API-and-GraphQL/) | Interview Prep | 7 | ASP.NET Core internals, Security, GraphQL, API architecture |
-| 03 | [Concurrency & Multithreading](./03-Concurrency-and-Multithreading/) | Interview Prep | 3 | async/await, threading, parallel programming, deadlocks |
-| 04 | [System Design](./04-System-Design/) | Interview Prep | 4 | Architecture patterns, scalability, trade-offs |
-| 05 | [Observability & Monitoring](./05-Observability-Monitoring-Logging/) | Interview Prep | 4 | Structured logging, tracing, metrics, CloudWatch |
-| 06 | [Docker & AWS ECS](./06-Docker-and-AWS-ECS/) | Hands-on Guide | 4 | Containerization, Compose, Fargate, deployment pipelines |
-| 07 | [AI Foundations](./07-AI-Foundations/) | Conceptual Guide | 4 | LLMs, embeddings, RAG architecture, Semantic Kernel |
-| 08 | [AI Production Engineering](./08-AI-Production-Engineering/) | Implementation Guide | 5 | Production RAG in .NET 8, pgvector, resilience, ECS deployment |
+| Priority | Domain | Type | Files | Focus |
+|----------|--------|------|-------|-------|
+| ⭐ 1 | [.NET Core Fundamentals](./09-DotNet-Core-Fundamentals/) | Interview Prep | 8 | C#, .NET runtime, ASP.NET Core, EF Core, Dapper, LINQ, Logging |
+| ⭐ 2 | [Concurrency & Multithreading](./03-Concurrency-and-Multithreading/) | Interview Prep | 3 | async/await, threading, parallel programming, deadlocks |
+| ⭐ 3 | [REST API & GraphQL](./02-REST-API-and-GraphQL/) | Interview Prep | 7 | ASP.NET Core internals, Security, GraphQL, API architecture |
+| ⭐ 4 | [System Design](./04-System-Design/) | Interview Prep | 4 | Architecture patterns, scalability, trade-offs |
+| ⭐ 5 | [Distributed Systems & MassTransit](./01-Distributed-Systems-and-MassTransit/) | Interview + Deep Dive | 8 | Event-driven architecture, RabbitMQ, Sagas, Observability |
+| 6 | [Observability & Monitoring](./05-Observability-Monitoring-Logging/) | Interview Prep | 4 | Structured logging, tracing, metrics, CloudWatch |
+| 7 | [Docker & AWS ECS](./06-Docker-and-AWS-ECS/) | Hands-on Guide | 4 | Containerization, Compose, Fargate, deployment pipelines |
+| 8 | [AI Foundations](./07-AI-Foundations/) | Conceptual Guide | 4 | LLMs, embeddings, RAG architecture, Semantic Kernel |
+| 9 | [AI Production Engineering](./08-AI-Production-Engineering/) | Implementation Guide | 5 | Production RAG in .NET 8, pgvector, resilience, ECS deployment |
 
-**Total: 39 files across 8 domains**
+**Total: 47 files across 9 domains**
 
 ---
 
 ## 🧭 How to Use This Repo
 
 ### First Pass (Learning)
-Go domain by domain, in order. Each domain builds on the previous:
-1. **Distributed Systems** → foundational architecture thinking
-2. **APIs** → how services communicate
-3. **Concurrency** → what happens inside each service
-4. **System Design** → how to design the whole system
-5. **Observability** → how to operate it in production
-6. **Docker & ECS** → how to ship it
-7. **AI Foundations** → new paradigm, mental models
-8. **AI Production Engineering** → build the real thing
+Go domain by domain, in priority order. Each builds on the previous:
+1. **.NET Core Fundamentals** → C#, runtime, EF Core, Dapper — your foundation
+2. **Concurrency** → async/await, threading — what happens inside each service
+3. **REST API & GraphQL** → how services communicate
+4. **System Design** → how to architect the whole system
+5. **Distributed Systems** → event-driven, messaging, Sagas
+6. **Observability** → how to operate it in production
+7. **Docker & ECS** → how to ship it
+8. **AI Foundations** → new paradigm, mental models
+9. **AI Production Engineering** → build the real thing
 
 ### Revision Pass (Before Interviews)
 - Start with the `Scenarios-and-Rapid-Fire` files in each domain
@@ -62,10 +64,10 @@ Go domain by domain, in order. Each domain builds on the previous:
 
 | Week | Focus | Domains |
 |------|-------|---------|
-| **Week 1** | Foundations | 01 (Distributed Systems) + 03 (Concurrency) |
-| **Week 2** | API & Design | 02 (APIs) + 04 (System Design) |
-| **Week 3** | Production | 05 (Observability) + 06 (Docker & ECS) |
-| **Week 4** | AI & Polish | 07 + 08 (AI/RAG) + Full rapid-fire sweep |
+| **Week 1** | Language & Runtime | .NET Core Fundamentals + Concurrency |
+| **Week 2** | API & Architecture | REST API & GraphQL + System Design |
+| **Week 3** | Distributed + Ops | Distributed Systems + Observability + Docker & ECS |
+| **Week 4** | AI & Polish | AI Foundations + AI Production + Full rapid-fire sweep |
 
 ---
 
