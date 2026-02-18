@@ -1,1570 +1,1306 @@
-DISTRIBUTED SYSTEMS INTERVIEW PREPARATION GUIDE FOR SENIOR .NET DEVELOPERS
-SECTION 3 - MASSTRANSIT IN .NET (DEEP DIVE)
-==============================================================================
+# Section 3: MassTransit in .NET (Deep Dive)
 
-TABLE OF CONTENTS
-  3.1  Producer vs Consumer
-  3.2  Publish vs Send
-  3.3  IRequestClient
-  3.4  Consumer Pipeline
-  3.5  Middleware Pipeline in MassTransit
-  3.6  Filters
-  3.7  Retry Policies (MassTransit-specific)
-  3.8  Circuit Breaker
-  3.9  Outbox Pattern
-  3.10 In-Memory Outbox vs Transactional Outbox
-  3.11 Consumer Definitions
-  3.12 Endpoint Configuration
-  3.13 Competing Consumers
-  3.14 Fault Messages
-  3.15 Scheduling Messages
-  3.16 Delayed Redelivery
-  3.17 Message Versioning
-  3.18 Correlation IDs
-  3.19 ASP.NET Core DI Integration
-  3.20 Lifecycle of a Message
-  3.21 Message Serialization
-  3.22 MassTransit-RabbitMQ Interaction
+> **Part 3 of 8** — Distributed Systems & MassTransit Interview Guide  
+> For Senior .NET Developers preparing for top-tier product company interviews
 
-==============================================================================
+---
 
-3.1 PRODUCER VS CONSUMER
-==============================================================================
+## Table of Contents
 
-BASIC LEVEL
+1. [Producer vs Consumer](#31-producer-vs-consumer)
+2. [Publish vs Send](#32-publish-vs-send)
+3. [IRequestClient](#33-irequestclient)
+4. [Consumer Pipeline](#34-consumer-pipeline)
+5. [Middleware Pipeline](#35-middleware-pipeline-in-masstransit)
+6. [Filters](#36-filters)
+7. [Retry Policies (MassTransit-specific)](#37-retry-policies-masstransit-specific)
+8. [Circuit Breaker](#38-circuit-breaker)
+9. [Outbox Pattern](#39-outbox-pattern)
+10. [In-Memory Outbox vs Transactional Outbox](#310-in-memory-outbox-vs-transactional-outbox)
+11. [Consumer Definitions](#311-consumer-definitions)
+12. [Endpoint Configuration](#312-endpoint-configuration)
+13. [Competing Consumers](#313-competing-consumers)
+14. [Fault Messages](#314-fault-messages)
+15. [Scheduling Messages](#315-scheduling-messages)
+16. [Delayed Redelivery](#316-delayed-redelivery)
+17. [Message Versioning](#317-message-versioning)
+18. [Correlation IDs](#318-correlation-ids)
+19. [ASP.NET Core DI Integration](#319-aspnet-core-di-integration)
+20. [Lifecycle of a Message](#320-lifecycle-of-a-message)
+21. [Message Serialization](#321-message-serialization)
+22. [MassTransit-RabbitMQ Interaction](#322-masstransit-rabbitmq-interaction)
 
-DETAILED EXPLANATION
+---
 
-In MassTransit terminology:
+## 3.1 Producer vs Consumer
 
-PRODUCER (Publisher/Sender)
+**🔹 Basic**
+
+### Producer (Publisher/Sender)
+
 The component that creates and sends messages. In ASP.NET Core, producers are typically:
-- Controllers or Minimal API endpoints that publish events after handling HTTP requests.
-- Background services (IHostedService) that periodically produce messages.
-- Sagas that publish events as part of workflow orchestration.
-- Other consumers that publish downstream events after processing.
+- **Controllers** or **Minimal API endpoints** that publish events after handling HTTP requests
+- **Background services** (`IHostedService`) that periodically produce messages
+- **Sagas** that publish events as part of workflow orchestration
+- **Other consumers** that publish downstream events after processing
 
 Producers use two interfaces:
-    IPublishEndpoint - for publishing events (fan-out to all interested consumers)
-    ISendEndpointProvider - for sending commands (point-to-point to a specific queue)
+- **`IPublishEndpoint`** — for publishing events (fan-out to all interested consumers)
+- **`ISendEndpointProvider`** — for sending commands (point-to-point to a specific queue)
 
-CONSUMER
-The component that receives and processes messages. Consumers implement:
-    IConsumer<T> - standard consumer for a specific message type
-    IJobConsumer<T> - for long-running jobs with progress tracking
-    IActivity<TArgument, TLog> - for routing slip activities (distributed transactions)
+### Consumer
 
-A consumer is instantiated from DI for each message. Each message gets its own consumer instance (scoped lifetime).
+The component that receives and processes messages:
 
-HOW MASSTRANSIT IMPLEMENTS IT
+| Interface | Purpose |
+|-----------|---------|
+| `IConsumer<T>` | Standard consumer for a specific message type |
+| `IJobConsumer<T>` | Long-running jobs with progress tracking |
+| `IActivity<TArgument, TLog>` | Routing slip activities (distributed transactions) |
 
-Producer registration:
-    // IPublishEndpoint and ISendEndpointProvider are automatically registered
-    // when you call AddMassTransit
-    services.AddMassTransit(x =>
+A consumer is instantiated from DI for **each message** — each message gets its own consumer instance (scoped lifetime).
+
+### How MassTransit Implements It
+
+```csharp
+// Producer registration — IPublishEndpoint and ISendEndpointProvider
+// are automatically registered when you call AddMassTransit
+services.AddMassTransit(x =>
+{
+    x.UsingRabbitMq((context, cfg) => { cfg.Host("localhost"); });
+});
+
+// In a controller:
+public class OrdersController : ControllerBase
+{
+    private readonly IPublishEndpoint _publishEndpoint;
+
+    public OrdersController(IPublishEndpoint publishEndpoint)
     {
-        x.UsingRabbitMq((context, cfg) => { cfg.Host("localhost"); });
-    });
-
-    // In a controller:
-    public class OrdersController : ControllerBase
-    {
-        private readonly IPublishEndpoint _publishEndpoint;
-
-        public OrdersController(IPublishEndpoint publishEndpoint)
-        {
-            _publishEndpoint = publishEndpoint;
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> CreateOrder(CreateOrderRequest request)
-        {
-            var order = await _orderService.Create(request);
-            await _publishEndpoint.Publish<IOrderPlaced>(new
-            {
-                OrderId = order.Id,
-                Timestamp = InVar.Timestamp
-            });
-            return Ok(order);
-        }
+        _publishEndpoint = publishEndpoint;
     }
 
-Consumer registration:
-    services.AddMassTransit(x =>
+    [HttpPost]
+    public async Task<IActionResult> CreateOrder(CreateOrderRequest request)
     {
-        x.AddConsumer<OrderPlacedConsumer>();
-        x.UsingRabbitMq((context, cfg) =>
+        var order = await _orderService.Create(request);
+        await _publishEndpoint.Publish<IOrderPlaced>(new
         {
-            cfg.Host("localhost");
-            cfg.ConfigureEndpoints(context);
+            OrderId = order.Id,
+            Timestamp = InVar.Timestamp
         });
-    });
+        return Ok(order);
+    }
+}
+```
 
-    public class OrderPlacedConsumer : IConsumer<IOrderPlaced>
+```csharp
+// Consumer registration
+services.AddMassTransit(x =>
+{
+    x.AddConsumer<OrderPlacedConsumer>();
+    x.UsingRabbitMq((context, cfg) =>
     {
-        private readonly IOrderRepository _repo;
-        private readonly ILogger<OrderPlacedConsumer> _logger;
+        cfg.Host("localhost");
+        cfg.ConfigureEndpoints(context);
+    });
+});
 
-        public OrderPlacedConsumer(IOrderRepository repo, ILogger<OrderPlacedConsumer> logger)
-        {
-            _repo = repo;
-            _logger = logger;
-        }
+public class OrderPlacedConsumer : IConsumer<IOrderPlaced>
+{
+    private readonly IOrderRepository _repo;
+    private readonly ILogger<OrderPlacedConsumer> _logger;
 
-        public async Task Consume(ConsumeContext<IOrderPlaced> context)
-        {
-            _logger.LogInformation("Processing order {OrderId}", context.Message.OrderId);
-            await _repo.ProcessOrder(context.Message.OrderId);
-        }
+    public OrderPlacedConsumer(IOrderRepository repo, ILogger<OrderPlacedConsumer> logger)
+    {
+        _repo = repo;
+        _logger = logger;
     }
 
-REAL-WORLD SCENARIOS
-
-Scenario: An ASP.NET Core API acts as both producer (publishes events from HTTP endpoints) and consumer (has background consumers listening for events from other services). This is common in smaller deployments where a single service handles both web requests and message processing.
-
-Scenario: Dedicated worker service (no HTTP endpoints) that only processes messages. Built as a .NET Worker Service using Host.CreateDefaultBuilder() with MassTransit and no ASP.NET Core web host.
-
-COMMON MISTAKES
-
-1. Injecting IBus instead of IPublishEndpoint or ISendEndpointProvider in controllers. IBus includes the bus control methods (Start/Stop) and should not be used for publishing in application code. Use IPublishEndpoint for publish and ISendEndpointProvider for send.
-2. Making consumers stateful (storing state in instance fields between messages). Each message gets a fresh instance.
-3. Using Task.Run inside consumers thinking it improves parallelism. MassTransit already handles concurrency.
-4. Blocking the consumer thread with .Result or .Wait() on async calls.
-
-
-==============================================================================
-
-3.2 PUBLISH VS SEND
-==============================================================================
-
-BASIC LEVEL
-
-DETAILED EXPLANATION
-
-This is one of the most critical distinctions in MassTransit and a frequent interview question.
-
-PUBLISH (Events)
-- Uses IPublishEndpoint.Publish<T>()
-- Fan-out semantics: message goes to ALL consumers that subscribe to type T.
-- No destination specified. MassTransit uses the message type to route.
-- If no consumers are subscribed, the message is silently discarded (no error).
-- Semantics: "Something happened." (past tense, notification)
-
-    await _publishEndpoint.Publish<IOrderPlaced>(new { OrderId = orderId });
-
-SEND (Commands)
-- Uses ISendEndpointProvider.GetSendEndpoint(uri).Send<T>()
-- Point-to-point semantics: message goes to exactly ONE queue.
-- Destination queue URI must be specified.
-- If the queue does not exist, the message may be lost or cause an error.
-- Semantics: "Do this thing." (imperative, instruction)
-
-    var endpoint = await _sendEndpointProvider.GetSendEndpoint(
-        new Uri("queue:process-payment"));
-    await endpoint.Send<IProcessPayment>(new
+    public async Task Consume(ConsumeContext<IOrderPlaced> context)
     {
-        OrderId = orderId,
-        Amount = 99.99m
-    });
+        _logger.LogInformation("Processing order {OrderId}", context.Message.OrderId);
+        await _repo.ProcessOrder(context.Message.OrderId);
+    }
+}
+```
 
-INTERNAL WORKING
+### Real-World Scenarios
 
-Publish:
-1. MassTransit looks up the exchange for the message type.
-2. The message is sent to that exchange (fanout by default).
-3. RabbitMQ routes to all bound queues.
-4. Each consumer type's queue gets a copy.
+**Scenario 1:** An ASP.NET Core API acts as both producer (publishes events from HTTP endpoints) and consumer (has background consumers listening for events from other services). This is common in smaller deployments where a single service handles both web requests and message processing.
 
-Send:
-1. MassTransit resolves the endpoint URI to a specific exchange/queue.
-2. The message is sent directly to that exchange.
-3. Only the specified queue receives the message.
+**Scenario 2:** Dedicated worker service (no HTTP endpoints) that only processes messages. Built as a .NET Worker Service using `Host.CreateDefaultBuilder()` with MassTransit and no ASP.NET Core web host.
 
-KEY DIFFERENCE IN RABBITMQ TOPOLOGY
+### ⚠️ Common Mistakes
 
+1. Injecting **`IBus`** instead of `IPublishEndpoint` or `ISendEndpointProvider` in controllers — `IBus` includes bus control methods (Start/Stop) and should not be used for publishing.
+2. Making consumers **stateful** (storing state in instance fields between messages) — each message gets a fresh instance.
+3. Using **`Task.Run`** inside consumers thinking it improves parallelism — MassTransit already handles concurrency.
+4. **Blocking** the consumer thread with `.Result` or `.Wait()` on async calls.
+
+---
+
+## 3.2 Publish vs Send
+
+**🔹 Basic**
+
+This is one of the most **critical distinctions** in MassTransit and a frequent interview question.
+
+### Comparison
+
+| Aspect | **Publish** (Events) | **Send** (Commands) |
+|--------|---------------------|---------------------|
+| Interface | `IPublishEndpoint.Publish<T>()` | `ISendEndpointProvider.GetSendEndpoint(uri).Send<T>()` |
+| Routing | **Fan-out** — all subscribers receive | **Point-to-point** — one queue |
+| Destination | No destination specified; uses message type | Queue URI must be specified |
+| No subscribers? | Silently discarded (no error) | May be lost or error |
+| Semantics | *"Something happened"* (past tense) | *"Do this thing"* (imperative) |
+
+### RabbitMQ Topology Difference
+
+```
 For Publish<IOrderPlaced>:
-    Message -> Exchange "Contracts:IOrderPlaced" (fanout)
-       -> Queue "inventory-service-order-placed"
-       -> Queue "notification-service-order-placed"
-       -> Queue "analytics-service-order-placed"
+  Message → Exchange "Contracts:IOrderPlaced" (fanout)
+     → Queue "inventory-service-order-placed"
+     → Queue "notification-service-order-placed"
+     → Queue "analytics-service-order-placed"
 
 For Send to "queue:process-payment":
-    Message -> Exchange "process-payment" (fanout, single binding)
-       -> Queue "process-payment"
+  Message → Exchange "process-payment" (fanout, single binding)
+     → Queue "process-payment"
+```
 
-HOW MASSTRANSIT IMPLEMENTS IT
+### Using Both Within a Consumer
 
-Within a consumer, you can use both:
-
-    public class OrderPlacedConsumer : IConsumer<IOrderPlaced>
+```csharp
+public class OrderPlacedConsumer : IConsumer<IOrderPlaced>
+{
+    public async Task Consume(ConsumeContext<IOrderPlaced> context)
     {
-        public async Task Consume(ConsumeContext<IOrderPlaced> context)
+        // Process the order...
+
+        // Publish an event (downstream subscribers get notified)
+        await context.Publish<IOrderProcessed>(new
         {
-            // Process the order...
+            OrderId = context.Message.OrderId
+        });
 
-            // Publish an event (downstream subscribers get notified)
-            await context.Publish<IOrderProcessed>(new
-            {
-                OrderId = context.Message.OrderId
-            });
-
-            // Send a command (specific service should execute this)
-            var paymentEndpoint = await context.GetSendEndpoint(
-                new Uri("queue:process-payment"));
-            await paymentEndpoint.Send<IProcessPayment>(new
-            {
-                OrderId = context.Message.OrderId,
-                Amount = 100m
-            });
-        }
+        // Send a command (specific service should execute this)
+        var paymentEndpoint = await context.GetSendEndpoint(
+            new Uri("queue:process-payment"));
+        await paymentEndpoint.Send<IProcessPayment>(new
+        {
+            OrderId = context.Message.OrderId,
+            Amount = 100m
+        });
     }
+}
+```
 
-WHEN TO USE WHICH
+### Eliminating Hard-Coded URIs
 
-Use Publish when:
-- Multiple services might be interested in the event.
-- The publisher does not care who (if anyone) handles the event.
-- You are notifying that something happened (OrderPlaced, PaymentCompleted).
-- You want loose coupling.
+```csharp
+// Register endpoint convention centrally
+EndpointConvention.Map<IProcessPayment>(new Uri("queue:process-payment"));
 
-Use Send when:
-- Exactly one service should handle the message.
-- The message is a command (ProcessPayment, SendEmail).
-- You know the specific destination.
-- You want guaranteed delivery to a specific handler.
+// Then Send without specifying the URI
+await context.Send<IProcessPayment>(new { OrderId = orderId });
+```
 
-COMMON FOLLOW-UP QUESTIONS
+### 💬 Follow-up Questions
 
-Q: What happens if you Publish but no one is subscribed?
-A: The message reaches the exchange but has no bound queues. It is silently discarded. No error, no DLQ. This is by design for events. Previously MassTransit offered a "mandatory" flag but it is not commonly used.
+**Q: What happens if you Publish but no one is subscribed?**  
+The message reaches the exchange but has no bound queues. It is **silently discarded**. No error, no DLQ.
 
-Q: Can you Publish a command?
-A: Technically yes, but it is semantically wrong. If you publish a command, ALL subscribers receive it, and the command executes multiple times. This is a common bug.
+**Q: Can you Publish a command?**  
+Technically yes, but **all subscribers** receive it, and the command executes multiple times. This is a common bug.
 
-Q: Can you Send an event?
-A: Technically yes, but you lose the fan-out capability. Only one queue receives it. You must know the exact destination.
+### ⚠️ Common Mistakes
 
-COMMON MISTAKES
+1. **Publishing commands** — causing multiple consumers to execute the same command.
+2. **Sending events** — limiting the event to a single consumer, losing decoupling.
+3. **Hard-coding queue URIs** throughout the codebase — use `EndpointConvention` instead.
 
-1. Publishing commands, causing multiple consumers to execute the same command.
-2. Sending events, limiting the event to a single consumer and losing the decoupling benefit.
-3. Hard-coding queue URIs throughout the codebase instead of using configuration or EndpointConvention:
+---
 
-    // Better approach: register the endpoint convention centrally
-    EndpointConvention.Map<IProcessPayment>(new Uri("queue:process-payment"));
+## 3.3 IRequestClient
 
-    // Then Send without specifying the URI
-    await context.Send<IProcessPayment>(new { OrderId = orderId });
+**🔸 Intermediate**
 
-
-==============================================================================
-
-3.3 IREQUESTCLIENT
-==============================================================================
-
-INTERMEDIATE LEVEL
-
-DETAILED EXPLANATION
-
-IRequestClient<T> provides synchronous request-response semantics over the messaging infrastructure. It sends a request message and waits for a response message, with a configurable timeout.
+`IRequestClient<T>` provides **synchronous request-response** semantics over the messaging infrastructure. It sends a request and waits for a response with a configurable timeout.
 
 This is useful when:
 - An API endpoint needs data from another service.
 - You need confirmation before proceeding.
 - The operation requires a synchronous workflow.
 
-HOW MASSTRANSIT IMPLEMENTS IT
+### How MassTransit Implements It
 
-Registration:
-    services.AddMassTransit(x =>
+```csharp
+// Registration
+services.AddMassTransit(x =>
+{
+    x.AddRequestClient<ValidateOrder>(
+        timeout: TimeSpan.FromSeconds(30));
+});
+
+// Usage in a controller
+public class OrdersController : ControllerBase
+{
+    private readonly IRequestClient<ValidateOrder> _validateClient;
+
+    [HttpPost("validate")]
+    public async Task<IActionResult> Validate(Guid orderId)
     {
-        x.AddRequestClient<ValidateOrder>(
-            timeout: TimeSpan.FromSeconds(30));
-    });
-
-Usage in a controller:
-    public class OrdersController : ControllerBase
-    {
-        private readonly IRequestClient<ValidateOrder> _validateClient;
-
-        [HttpPost("validate")]
-        public async Task<IActionResult> Validate(Guid orderId)
+        try
         {
-            try
-            {
-                var response = await _validateClient.GetResponse<OrderValidationResult>(
-                    new ValidateOrder { OrderId = orderId });
-                return Ok(response.Message);
-            }
-            catch (RequestTimeoutException)
-            {
-                return StatusCode(504, "Validation service unavailable");
-            }
+            var response = await _validateClient.GetResponse<OrderValidationResult>(
+                new ValidateOrder { OrderId = orderId });
+            return Ok(response.Message);
+        }
+        catch (RequestTimeoutException)
+        {
+            return StatusCode(504, "Validation service unavailable");
         }
     }
+}
+```
 
-The responder (consumer that handles the request and sends a response):
-    public class ValidateOrderConsumer : IConsumer<ValidateOrder>
+**Responder consumer:**
+
+```csharp
+public class ValidateOrderConsumer : IConsumer<ValidateOrder>
+{
+    public async Task Consume(ConsumeContext<ValidateOrder> context)
     {
-        public async Task Consume(ConsumeContext<ValidateOrder> context)
-        {
-            var result = await _validationService.Validate(context.Message.OrderId);
+        var result = await _validationService.Validate(context.Message.OrderId);
 
-            if (result.IsValid)
-                await context.RespondAsync<OrderValidationResult>(new
-                {
-                    OrderId = context.Message.OrderId,
-                    IsValid = true
-                });
-            else
-                await context.RespondAsync<OrderValidationFailed>(new
-                {
-                    OrderId = context.Message.OrderId,
-                    Reason = result.FailureReason
-                });
-        }
-    }
-
-Multiple response types:
-    var response = await _client.GetResponse<OrderValidationResult, OrderValidationFailed>(
-        new ValidateOrder { OrderId = orderId });
-
-    if (response.Is(out Response<OrderValidationResult> successResponse))
-        return Ok(successResponse.Message);
-
-    if (response.Is(out Response<OrderValidationFailed> failedResponse))
-        return BadRequest(failedResponse.Message);
-
-INTERNAL WORKING
-
-1. Caller creates a temporary response queue (auto-delete, exclusive).
-2. Request message is sent with ResponseAddress header pointing to the temp queue.
-3. Responder consumer processes the request at processes it.
-4. Responder uses context.RespondAsync() which sends the response to the ResponseAddress.
-5. Caller receives the response on the temp queue.
-6. If no response arrives within the timeout, a RequestTimeoutException is thrown.
-
-The response queue is shared across all pending requests from the same bus instance. Each request has a unique RequestId header to correlate responses.
-
-COMMON MISTAKES
-
-1. Using IRequestClient for fire-and-forget operations. Use Publish or Send instead.
-2. Not handling RequestTimeoutException, causing unhandled exceptions in controllers.
-3. Setting timeouts too long, tying up HTTP request threads.
-4. Calling IRequestClient from within a consumer. This creates coupling between consumers and can cause deadlocks if the response consumer is on the same endpoint.
-5. Using IRequestClient when eventual consistency would suffice. It adds latency and coupling.
-
-PERFORMANCE IMPLICATIONS
-
-- Each request-response cycle requires two messages and two network round-trips.
-- The temporary response queue is maintained per bus instance. Many concurrent requests share one queue.
-- Timeout threads do not block ThreadPool threads (uses async timer).
-- Under high load, the request-response pattern creates back-pressure on the caller.
-
-
-==============================================================================
-
-3.4 CONSUMER PIPELINE
-==============================================================================
-
-INTERMEDIATE LEVEL
-
-DETAILED EXPLANATION
-
-Every message processed by MassTransit flows through a pipeline of middleware filters before reaching the consumer. Understanding this pipeline is essential for debugging and customization.
-
-The pipeline order (outermost to innermost):
-1. Receive Transport Filter (RabbitMQ-specific connection/channel management)
-2. Deserialization Filter (converts the wire format to a CLR object)
-3. Dead-letter Filter (handles messages with no matching consumer)
-4. Rescue Filter (catches unhandled exceptions at the pipeline level)
-5. Delayed Redelivery Filter (if configured)
-6. Retry Filter (if configured)
-7. In-Memory Outbox Filter (if configured)
-8. Concurrency Filter (enforces ConcurrentMessageLimit)
-9. Transaction/Scope Filter (creates DI scope)
-10. Consumer Factory (resolves consumer from DI)
-11. Consumer Method (your Consume() method)
-
-Each filter can:
-- Inspect or modify the context.
-- Short-circuit the pipeline (skip downstream filters).
-- Handle exceptions from downstream filters.
-- Execute logic before and after downstream processing.
-
-INTERNAL WORKING
-
-MassTransit uses IPipe<T> and IFilter<T> patterns:
-
-    public interface IFilter<T> where T : class, PipeContext
-    {
-        Task Send(T context, IPipe<T> next);
-        void Probe(ProbeContext context);
-    }
-
-Each filter receives the context and the next pipe segment. It can:
-    await next.Send(context); // Continue pipeline
-    // or return without calling next to short-circuit
-
-The Probe method is used for diagnostics. MassTransit's diagnostic endpoint uses probing to display the pipeline configuration.
-
-HOW MASSTRANSIT IMPLEMENTS IT
-
-The pipeline is built during bus configuration:
-
-    cfg.ReceiveEndpoint("my-queue", e =>
-    {
-        // Outer to inner order
-        e.UseDelayedRedelivery(r => r.Intervals(5m, 15m, 60m));
-        e.UseMessageRetry(r => r.Immediate(3));
-        e.UseInMemoryOutbox();
-        e.ConfigureConsumer<MyConsumer>(context);
-    });
-
-    // The resulting pipeline:
-    // Transport -> Deserialize -> Rescue -> DelayedRedelivery
-    //   -> Retry -> InMemoryOutbox -> Scope -> Consumer
-
-REAL-WORLD SCENARIOS
-
-Scenario: You need to log every message entering and leaving the consumer with timing. Add a custom filter at the appropriate position in the pipeline:
-
-    public class TimingFilter<T> : IFilter<ConsumeContext<T>> where T : class
-    {
-        public async Task Send(ConsumeContext<T> context, IPipe<ConsumeContext<T>> next)
-        {
-            var sw = Stopwatch.StartNew();
-            try
+        if (result.IsValid)
+            await context.RespondAsync<OrderValidationResult>(new
             {
-                await next.Send(context);
-            }
-            finally
+                OrderId = context.Message.OrderId,
+                IsValid = true
+            });
+        else
+            await context.RespondAsync<OrderValidationFailed>(new
             {
-                sw.Stop();
-                LogProcessingTime(typeof(T).Name, sw.ElapsedMilliseconds);
-            }
-        }
-
-        public void Probe(ProbeContext context) => context.CreateFilterScope("timing");
+                OrderId = context.Message.OrderId,
+                Reason = result.FailureReason
+            });
     }
+}
+```
 
-COMMON FOLLOW-UP QUESTIONS
+**Multiple response types:**
 
-Q: In what order should retry and redelivery be configured?
-A: Delayed redelivery first (outer), then retry (inner). This means retry is tried first. If all retries fail, redelivery kicks in. If you reverse them, each redelivery attempt would not have retry, which defeats the purpose.
+```csharp
+var response = await _client.GetResponse<OrderValidationResult, OrderValidationFailed>(
+    new ValidateOrder { OrderId = orderId });
 
-Q: Where does the Outbox sit in the pipeline?
-A: Inside retry but outside the consumer. This ensures that messages published during consumption are held until the consumer completes, and if the consumer fails and retries, the previously held messages are discarded.
+if (response.Is(out Response<OrderValidationResult> successResponse))
+    return Ok(successResponse.Message);
 
+if (response.Is(out Response<OrderValidationFailed> failedResponse))
+    return BadRequest(failedResponse.Message);
+```
 
-==============================================================================
+### Internal Working
 
-3.5 MIDDLEWARE PIPELINE IN MASSTRANSIT
-==============================================================================
+1. Caller creates a **temporary response queue** (auto-delete, exclusive).
+2. Request message is sent with `ResponseAddress` header pointing to the temp queue.
+3. Responder processes the request.
+4. Responder uses `context.RespondAsync()` which sends response to the `ResponseAddress`.
+5. If no response arrives within the timeout → `RequestTimeoutException`.
 
-INTERMEDIATE LEVEL
+### ⚠️ Common Mistakes
 
-DETAILED EXPLANATION
+1. Using `IRequestClient` for **fire-and-forget** operations — use Publish or Send instead.
+2. Not handling **`RequestTimeoutException`**.
+3. Calling `IRequestClient` **from within a consumer** — creates coupling and potential deadlocks.
+4. Using it when **eventual consistency** would suffice — it adds latency and coupling.
 
-MassTransit's middleware is built on the concept of "pipes" and "filters," similar to ASP.NET Core's middleware pipeline but specific to message consumption.
+---
 
-There are several levels where middleware can be applied:
+## 3.4 Consumer Pipeline
 
-BUS-LEVEL MIDDLEWARE
-Applied to all messages across all endpoints:
-    cfg.UseFilter(new GlobalLoggingFilter());
+**🔸 Intermediate**
 
-ENDPOINT-LEVEL MIDDLEWARE
-Applied to all messages on a specific receive endpoint:
-    cfg.ReceiveEndpoint("my-queue", e =>
+Every message flows through a **pipeline of middleware filters** before reaching the consumer.
+
+### Pipeline Order (outermost to innermost)
+
+1. **Receive Transport Filter** — RabbitMQ connection/channel management
+2. **Deserialization Filter** — converts wire format to CLR object
+3. **Dead-letter Filter** — handles messages with no matching consumer
+4. **Rescue Filter** — catches unhandled exceptions at pipeline level
+5. **Delayed Redelivery Filter** (if configured)
+6. **Retry Filter** (if configured)
+7. **In-Memory Outbox Filter** (if configured)
+8. **Concurrency Filter** — enforces `ConcurrentMessageLimit`
+9. **Transaction/Scope Filter** — creates DI scope
+10. **Consumer Factory** — resolves consumer from DI
+11. **Consumer Method** — your `Consume()` method
+
+### Configuration Example
+
+```csharp
+cfg.ReceiveEndpoint("my-queue", e =>
+{
+    // Outer to inner order
+    e.UseDelayedRedelivery(r => r.Intervals(
+        TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(60)));
+    e.UseMessageRetry(r => r.Immediate(3));
+    e.UseInMemoryOutbox();
+    e.ConfigureConsumer<MyConsumer>(context);
+});
+
+// Resulting pipeline:
+// Transport → Deserialize → Rescue → DelayedRedelivery
+//   → Retry → InMemoryOutbox → Scope → Consumer
+```
+
+### Custom Filter Example
+
+```csharp
+public class TimingFilter<T> : IFilter<ConsumeContext<T>> where T : class
+{
+    public async Task Send(ConsumeContext<T> context, IPipe<ConsumeContext<T>> next)
     {
-        e.UseFilter(new EndpointSpecificFilter());
-    });
-
-CONSUMER-LEVEL MIDDLEWARE
-Applied only when a specific consumer processes a message:
-    e.ConfigureConsumer<MyConsumer>(context, c =>
-    {
-        c.UseFilter(new ConsumerSpecificFilter());
-    });
-
-MESSAGE-LEVEL MIDDLEWARE
-Applied to a specific message type:
-    cfg.UseFilter(new MessageSpecificFilter<IOrderPlaced>());
-
-BUILT-IN MIDDLEWARE
-
-MassTransit provides extensive built-in middleware:
-- UseMessageRetry: Retry failed messages.
-- UseDelayedRedelivery: Redeliver messages with delay.
-- UseInMemoryOutbox: Buffer outgoing messages.
-- UseEntityFrameworkOutbox: Transactional outbox with EF Core.
-- UseCircuitBreaker: Prevent flooding a failing dependency.
-- UseRateLimit: Throttle message processing.
-- UseTimeout: Cancel consumer if it exceeds a duration.
-- UseConcurrencyLimit: Limit parallel processing.
-- UseScheduledRedelivery: Redeliver using a scheduler.
-- UseKillSwitch: Stop all consumers when error rate exceeds threshold.
-
-REAL-WORLD SCENARIOS
-
-Scenario: Multi-tenant application where each message must set the tenant context before processing:
-
-    public class TenantContextFilter<T> : IFilter<ConsumeContext<T>> where T : class
-    {
-        private readonly ITenantContextAccessor _tenantAccessor;
-
-        public TenantContextFilter(ITenantContextAccessor tenantAccessor)
+        var sw = Stopwatch.StartNew();
+        try
         {
-            _tenantAccessor = tenantAccessor;
-        }
-
-        public async Task Send(ConsumeContext<T> context, IPipe<ConsumeContext<T>> next)
-        {
-            var tenantId = context.Headers.Get<string>("X-Tenant-Id");
-            if (string.IsNullOrEmpty(tenantId))
-                throw new InvalidOperationException("Tenant ID missing from message");
-
-            _tenantAccessor.SetCurrentTenant(tenantId);
             await next.Send(context);
         }
-
-        public void Probe(ProbeContext context) => context.CreateFilterScope("tenant");
-    }
-
-
-==============================================================================
-
-3.6 FILTERS
-==============================================================================
-
-INTERMEDIATE LEVEL
-
-DETAILED EXPLANATION
-
-Filters are the building blocks of MassTransit's pipeline. They intercept message processing at various points.
-
-SCOPED FILTERS
-
-Scoped filters are resolved from the DI container per message, meaning they can use scoped services:
-
-    services.AddScoped<LoggingFilter<IOrderPlaced>>();
-
-    // Registration
-    cfg.UseConsumeFilter(typeof(LoggingFilter<>), context);
-
-This registers the filter for ALL message types using the open generic pattern.
-
-OBSERVER PATTERN
-
-An alternative to filters for cross-cutting concerns. Observers do not participate in the pipeline (cannot short-circuit) but can observe events:
-
-    public class ConsumeObserver : IConsumeObserver
-    {
-        public Task PreConsume<T>(ConsumeContext<T> context) where T : class
+        finally
         {
-            // Before consumer executes
-            return Task.CompletedTask;
-        }
-
-        public Task PostConsume<T>(ConsumeContext<T> context) where T : class
-        {
-            // After consumer succeeds
-            return Task.CompletedTask;
-        }
-
-        public Task ConsumeFault<T>(ConsumeContext<T> context, Exception exception) where T : class
-        {
-            // After consumer throws
-            return Task.CompletedTask;
+            sw.Stop();
+            LogProcessingTime(typeof(T).Name, sw.ElapsedMilliseconds);
         }
     }
 
-    cfg.ConnectConsumeObserver(new ConsumeObserver());
+    public void Probe(ProbeContext context) => context.CreateFilterScope("timing");
+}
+```
 
-COMMON MISTAKES
+### Real-World Scenarios
 
-1. Throwing exceptions in filter Probe methods (used for diagnostics, should never throw).
-2. Not calling next.Send(context) in a filter, silently swallowing messages.
-3. Creating filters that depend on scoped services but registering them as singletons.
-4. Heavy logic in bus-level filters that impacts ALL messages, even those that do not need the logic.
+**Scenario:** You need to log every message entering and leaving the consumer with timing. Add a custom filter at the appropriate position in the pipeline to capture these metrics, as shown in the `TimingFilter` example above.
 
+### 💬 Follow-up Questions
 
-==============================================================================
+**Q: In what order should retry and redelivery be configured?**  
+Delayed redelivery **first** (outer), then retry (inner). Retry is tried first. If all retries fail, redelivery kicks in.
 
-3.7 RETRY POLICIES (MASSTRANSIT-SPECIFIC)
-==============================================================================
+**Q: Where does the Outbox sit in the pipeline?**  
+Inside retry but outside the consumer. Messages are held until consumer succeeds; on retry failure, held messages are discarded.
 
-INTERMEDIATE LEVEL
+---
 
-(Covered extensively in Section 1.8. Here we focus on MassTransit-specific configuration details.)
+## 3.5 Middleware Pipeline in MassTransit
 
-DETAILED EXPLANATION
+**🔸 Intermediate**
 
-MassTransit retry operates WITHIN the consumer pipeline. The message is NOT returned to RabbitMQ during retries. The consumer thread (from the ThreadPool) is occupied during the retry delay.
+Middleware can be applied at **several levels**:
 
-ADVANCED RETRY CONFIGURATION
+| Level | Scope | Example |
+|-------|-------|---------|
+| **Bus-level** | All messages, all endpoints | `cfg.UseFilter(new GlobalLoggingFilter())` |
+| **Endpoint-level** | All messages on a specific endpoint | `e.UseFilter(new EndpointFilter())` |
+| **Consumer-level** | Specific consumer only | `c.UseFilter(new ConsumerFilter())` |
+| **Message-level** | Specific message type | `cfg.UseFilter(new Filter<IOrderPlaced>())` |
 
-Exception filtering:
-    e.UseMessageRetry(r =>
+### Built-in Middleware
+
+| Middleware | Purpose |
+|-----------|---------|
+| `UseMessageRetry` | Retry failed messages |
+| `UseDelayedRedelivery` | Redeliver messages with delay |
+| `UseInMemoryOutbox` | Buffer outgoing messages |
+| `UseEntityFrameworkOutbox` | Transactional outbox with EF Core |
+| `UseCircuitBreaker` | Prevent flooding a failing dependency |
+| `UseRateLimit` | Throttle message processing |
+| `UseTimeout` | Cancel consumer if it exceeds duration |
+| `UseConcurrencyLimit` | Limit parallel processing |
+| `UseKillSwitch` | Stop consumers when error rate exceeds threshold |
+
+### Real-World Scenarios
+
+**Scenario:** Multi-tenant application where each message must set the tenant context before processing.
+
+```csharp
+public class TenantContextFilter<T> : IFilter<ConsumeContext<T>> where T : class
+{
+    private readonly ITenantContextAccessor _tenantAccessor;
+
+    public TenantContextFilter(ITenantContextAccessor tenantAccessor)
     {
-        r.Exponential(5, TimeSpan.FromMilliseconds(100),
-            TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200));
+        _tenantAccessor = tenantAccessor;
+    }
 
-        // Only retry these specific exceptions
-        r.Handle<DbUpdateException>();
-        r.Handle<HttpRequestException>();
-        r.Handle<TimeoutException>();
-
-        // Never retry these
-        r.Ignore<ArgumentException>();
-        r.Ignore<ValidationException>();
-        r.Ignore<UnauthorizedAccessException>();
-    });
-
-Retry with context inspection:
-    e.UseMessageRetry(r =>
+    public async Task Send(ConsumeContext<T> context, IPipe<ConsumeContext<T>> next)
     {
-        r.Interval(3, TimeSpan.FromSeconds(1));
-        r.OnRetry((context, retryCount, exception) =>
-        {
-            // Called before each retry attempt
-            _logger.LogWarning(exception,
-                "Retry {RetryCount} for {MessageType}",
-                retryCount, context.Message.GetType().Name);
-        });
-    });
+        var tenantId = context.Headers.Get<string>("X-Tenant-Id");
+        if (string.IsNullOrEmpty(tenantId))
+            throw new InvalidOperationException("Tenant ID missing from message");
 
-IMPORTANT NUANCE: Retry vs Redelivery Scope
+        _tenantAccessor.SetCurrentTenant(tenantId);
+        await next.Send(context);
+    }
 
-Retry: Same consume context. DI scope is the same. In-memory state is preserved. Message stays in process.
+    public void Probe(ProbeContext context) => context.CreateFilterScope("tenant");
+}
+```
 
-Redelivery: New consume context. New DI scope. In-memory state is lost. Message goes back to broker.
+---
 
-This matters for:
-- Database transactions: retry shares the transaction; redelivery gets a new one.
-- InMemoryOutbox: retry preserves held messages; redelivery discards them and starts fresh.
-- Scoped services: retry uses the same service instances; redelivery creates new ones.
+## 3.6 Filters
 
+**🔸 Intermediate**
 
-==============================================================================
+### Scoped Filters
 
-3.8 CIRCUIT BREAKER
-==============================================================================
+Scoped filters are resolved from the **DI container per message**, so they can use scoped services:
 
-ADVANCED LEVEL
+```csharp
+services.AddScoped<LoggingFilter<IOrderPlaced>>();
 
-DETAILED EXPLANATION
+// Open generic registration — applies to ALL message types
+cfg.UseConsumeFilter(typeof(LoggingFilter<>), context);
+```
 
-A circuit breaker prevents a system from repeatedly trying an operation that is likely to fail. In MassTransit, the circuit breaker monitors consumer success/failure rates and stops processing messages when the failure rate exceeds a threshold.
+### Observer Pattern (Alternative)
 
-States:
-- CLOSED (normal): Messages flow through. Failures are counted.
-- OPEN (tripped): Messages are NOT processed. They accumulate in the queue. After a timeout period, the breaker moves to Half-Open.
-- HALF-OPEN (testing): A limited number of messages are processed. If they succeed, the breaker closes. If they fail, it reopens.
+Observers do **not** participate in the pipeline (cannot short-circuit) but can observe events:
 
-HOW MASSTRANSIT IMPLEMENTS IT
-
-    cfg.ReceiveEndpoint("order-processing", e =>
+```csharp
+public class ConsumeObserver : IConsumeObserver
+{
+    public Task PreConsume<T>(ConsumeContext<T> context) where T : class
     {
-        e.UseCircuitBreaker(cb =>
-        {
-            cb.TrackingPeriod = TimeSpan.FromMinutes(1);
-            cb.TripThreshold = 15;     // Trip after 15% failure rate
-            cb.ActiveThreshold = 10;   // Minimum messages before evaluating
-            cb.ResetInterval = TimeSpan.FromMinutes(5); // Stay open for 5 minutes
-        });
-    });
+        // Before consumer executes
+        return Task.CompletedTask;
+    }
 
-Parameters explained:
-- TrackingPeriod: The time window over which success/failure rates are calculated.
-- TripThreshold: Failure percentage that triggers the breaker to open (0-100).
-- ActiveThreshold: Minimum number of messages that must be processed before the failure rate is evaluated. Prevents tripping on a single failure.
-- ResetInterval: How long the breaker stays open before transitioning to half-open.
-
-KILL SWITCH
-
-MassTransit also offers a KillSwitch, which is a more aggressive circuit breaker that stops the entire endpoint:
-
-    cfg.ReceiveEndpoint("critical-processing", e =>
+    public Task PostConsume<T>(ConsumeContext<T> context) where T : class
     {
-        e.UseKillSwitch(k =>
-        {
-            k.SetActivationThreshold(5);     // At least 5 messages before evaluating
-            k.SetTripThreshold(0.1);         // 10% failure rate
-            k.SetRestartTimeout(TimeSpan.FromMinutes(1)); // Restart after 1 minute
-            k.SetTrackingPeriod(TimeSpan.FromMinutes(5));
-        });
+        // After consumer succeeds
+        return Task.CompletedTask;
+    }
+
+    public Task ConsumeFault<T>(ConsumeContext<T> context, Exception exception) where T : class
+    {
+        // After consumer throws
+        return Task.CompletedTask;
+    }
+}
+
+cfg.ConnectConsumeObserver(new ConsumeObserver());
+```
+
+### ⚠️ Common Mistakes
+
+1. Throwing exceptions in filter `Probe` methods — this is for diagnostics and should never throw.
+2. **Not calling `next.Send(context)`** in a filter — silently swallows messages.
+3. Creating filters that depend on scoped services but registering them as **singletons**.
+4. Heavy logic in bus-level filters that impacts ALL messages unnecessarily.
+
+---
+
+## 3.7 Retry Policies (MassTransit-specific)
+
+**🔸 Intermediate**
+
+> *See also Section 1.8 for general retry concepts. This section covers MassTransit-specific details.*
+
+MassTransit retry operates **within the consumer pipeline**. The message is NOT returned to RabbitMQ during retries. The consumer thread is occupied during retry delays.
+
+### Advanced Retry Configuration
+
+```csharp
+e.UseMessageRetry(r =>
+{
+    r.Exponential(5, TimeSpan.FromMilliseconds(100),
+        TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200));
+
+    // Only retry these specific exceptions
+    r.Handle<DbUpdateException>();
+    r.Handle<HttpRequestException>();
+    r.Handle<TimeoutException>();
+
+    // Never retry these
+    r.Ignore<ArgumentException>();
+    r.Ignore<ValidationException>();
+    r.Ignore<UnauthorizedAccessException>();
+});
+
+// Retry with callback
+e.UseMessageRetry(r =>
+{
+    r.Interval(3, TimeSpan.FromSeconds(1));
+    r.OnRetry((context, retryCount, exception) =>
+    {
+        _logger.LogWarning(exception,
+            "Retry {RetryCount} for {MessageType}",
+            retryCount, context.Message.GetType().Name);
     });
+});
+```
 
-The KillSwitch actually stops the receive endpoint, returning prefetched messages to the queue. The circuit breaker holds messages in memory.
+### Retry vs Redelivery Scope
 
-REAL-WORLD SCENARIOS
+| Aspect | **Retry** | **Redelivery** |
+|--------|-----------|----------------|
+| Consume context | Same | New |
+| DI scope | Same | New |
+| In-memory state | Preserved | Lost |
+| Message location | In process | Back to broker |
+| DB transactions | Shared | New transaction |
+| Outbox held messages | Preserved | Discarded |
 
-Scenario: Consumer calls a payment gateway. The gateway goes down. Without a circuit breaker, every message in the queue is processed, fails, retried, and eventually errors. With a circuit breaker, after 10 messages fail (15% threshold with 10 active threshold), the breaker opens. Messages queue up in RabbitMQ (not lost). After 5 minutes, the breaker tests a few messages. If the gateway is back, processing resumes.
+---
 
-COMMON MISTAKES
+## 3.8 Circuit Breaker
 
-1. Setting TripThreshold too low, causing the breaker to trip on normal error rates.
-2. Setting ResetInterval too short, not giving the dependency enough time to recover.
-3. Not distinguishing between circuit breaker (MassTransit) and Polly circuit breaker. MassTransit's operates at the endpoint level; Polly's operates at the individual call level within the consumer. Use both together for defense in depth.
-4. Not monitoring circuit breaker state. When a breaker is open, queue depth grows. You need alerts.
+**🔺 Advanced**
 
+A **circuit breaker** prevents a system from repeatedly trying an operation that is likely to fail.
 
-==============================================================================
+### States
 
-3.9 OUTBOX PATTERN
-==============================================================================
+| State | Behavior |
+|-------|----------|
+| **Closed** (normal) | Messages flow through; failures are counted |
+| **Open** (tripped) | Messages are NOT processed; they accumulate in the queue |
+| **Half-Open** (testing) | Limited messages processed; success → close, failure → reopen |
 
-ADVANCED LEVEL
+### Configuration
 
-DETAILED EXPLANATION
+```csharp
+cfg.ReceiveEndpoint("order-processing", e =>
+{
+    e.UseCircuitBreaker(cb =>
+    {
+        cb.TrackingPeriod = TimeSpan.FromMinutes(1);
+        cb.TripThreshold = 15;     // Trip after 15% failure rate
+        cb.ActiveThreshold = 10;   // Minimum messages before evaluating
+        cb.ResetInterval = TimeSpan.FromMinutes(5); // Stay open for 5 min
+    });
+});
+```
 
-The Outbox pattern solves the dual-write problem: ensuring that database changes and message publishing are atomic. Without the outbox, you can have:
+### Kill Switch (More Aggressive)
 
+```csharp
+cfg.ReceiveEndpoint("critical-processing", e =>
+{
+    e.UseKillSwitch(k =>
+    {
+        k.SetActivationThreshold(5);
+        k.SetTripThreshold(0.1);         // 10% failure rate
+        k.SetRestartTimeout(TimeSpan.FromMinutes(1));
+        k.SetTrackingPeriod(TimeSpan.FromMinutes(5));
+    });
+});
+```
+
+> **Difference:** The **KillSwitch** actually stops the receive endpoint, returning prefetched messages to the queue. The **circuit breaker** holds messages in memory.
+
+### Real-World Scenarios
+
+**Scenario:** Consumer calls a payment gateway. The gateway goes down. Without a circuit breaker, every message in the queue is processed, fails, retried, and eventually errors. With a circuit breaker, after 10 messages fail (15% threshold with 10 active threshold), the breaker opens. Messages queue up in RabbitMQ (not lost). After 5 minutes, the breaker tests a few messages. If the gateway is back, processing resumes.
+
+### ⚠️ Common Mistakes
+
+1. Setting `TripThreshold` too low — tripping on normal error rates.
+2. Setting `ResetInterval` too short — not giving dependency time to recover.
+3. Not distinguishing **MassTransit circuit breaker** (endpoint level) from **Polly circuit breaker** (individual call level) — use both together.
+4. Not monitoring circuit breaker state — open breaker means growing queue depth.
+
+---
+
+## 3.9 Outbox Pattern
+
+**🔺 Advanced**
+
+The Outbox pattern solves the **dual-write problem**: ensuring database changes and message publishing are atomic.
+
+### The Problem
+
+```
 Scenario 1 (Database first):
-    1. Write to database  -> SUCCESS
-    2. Publish message     -> FAILURE (app crashes)
-    Result: Database updated but event never published. Downstream services out of sync.
+  1. Write to database  → SUCCESS
+  2. Publish message     → FAILURE (app crashes)
+  Result: Database updated but event never published
 
 Scenario 2 (Publish first):
-    1. Publish message     -> SUCCESS
-    2. Write to database   -> FAILURE (constraint violation)
-    Result: Event published but database not updated. Downstream services act on stale data.
+  1. Publish message     → SUCCESS
+  2. Write to database   → FAILURE (constraint violation)
+  Result: Event published but database not updated
+```
 
-The Outbox solves this by writing the outgoing messages to the same database in the same transaction as the business data. A separate process then reads the outbox table and publishes the messages.
+### Transactional Outbox (Entity Framework)
 
-HOW MASSTRANSIT IMPLEMENTS IT
-
-MassTransit offers two outbox implementations:
-
-TRANSACTIONAL OUTBOX (Entity Framework):
-    services.AddMassTransit(x =>
+```csharp
+services.AddMassTransit(x =>
+{
+    x.AddEntityFrameworkOutbox<AppDbContext>(o =>
     {
-        x.AddEntityFrameworkOutbox<AppDbContext>(o =>
-        {
-            o.UsePostgres();            // or UseSqlServer()
-            o.UseBusOutbox();           // Enable the bus outbox delivery service
-            o.QueryDelay = TimeSpan.FromSeconds(1);  // Polling interval
-            o.QueryMessageLimit = 100;  // Messages per batch
-            o.QueryTimeout = TimeSpan.FromSeconds(30);
-            o.DuplicateDetectionWindow = TimeSpan.FromMinutes(30);
-        });
-
-        x.AddConsumer<OrderPlacedConsumer>();
+        o.UsePostgres();            // or UseSqlServer()
+        o.UseBusOutbox();           // Enable background delivery service
+        o.QueryDelay = TimeSpan.FromSeconds(1);
+        o.QueryMessageLimit = 100;
+        o.QueryTimeout = TimeSpan.FromSeconds(30);
+        o.DuplicateDetectionWindow = TimeSpan.FromMinutes(30);
     });
 
-How it works:
+    x.AddConsumer<OrderPlacedConsumer>();
+});
+```
+
+### How It Works
+
 1. Consumer starts processing a message.
-2. Within the consumer, business logic writes to the database.
-3. Any messages published (context.Publish) within the consumer are intercepted.
-4. Instead of being sent to RabbitMQ immediately, they are written to the OutboxMessage table.
-5. The database transaction commits both business data and outbox messages atomically.
-6. A background BusOutboxDeliveryService polls the OutboxMessage table.
-7. It reads uncommitted outbox messages and publishes them to RabbitMQ.
-8. After successful publishing, it marks the outbox messages as delivered.
+2. Business logic writes to the database.
+3. Messages published via `context.Publish` are **intercepted**.
+4. Instead of sending to RabbitMQ, they are written to the `OutboxMessage` table.
+5. The **database transaction commits** both business data and outbox messages atomically.
+6. A **background `BusOutboxDeliveryService`** polls the `OutboxMessage` table.
+7. It reads uncommitted entries and publishes to RabbitMQ.
+8. After successful publishing, marks entries as delivered.
 
-Database tables created by MassTransit:
-- OutboxMessage: Stores serialized messages waiting to be published.
-- OutboxState: Tracks the state of outbox delivery per consumer endpoint.
-- InboxState: Tracks processed incoming messages for deduplication.
+### Database Tables Created
 
-IN-MEMORY OUTBOX:
-    e.UseInMemoryOutbox(context);
+| Table | Purpose |
+|-------|---------|
+| `OutboxMessage` | Stores serialized messages waiting to be published |
+| `OutboxState` | Tracks delivery state per consumer endpoint |
+| `InboxState` | Tracks processed incoming messages for deduplication |
 
-Explained in section 3.10.
+### Real-World Scenarios
 
-REAL-WORLD SCENARIOS
+**Scenario 1:** OrderService creates an order in its database and publishes OrderPlaced. With the Transactional Outbox, the order row and the OrderPlaced message row are committed in the same database transaction. If the transaction fails, neither is persisted. The delivery service picks up the outbox entry and publishes to RabbitMQ.
 
-Scenario: OrderService creates an order in its database and publishes OrderPlaced. With the Transactional Outbox, the order row and the OrderPlaced message row are committed in the same database transaction. If the transaction fails, neither is persisted. The delivery service picks up the outbox entry and publishes to RabbitMQ.
+**Scenario 2:** Consumer processes PaymentCompleted, updates the order status to "Paid," and publishes OrderPaid. Without the outbox, a crash between the database commit and the publish means OrderPaid is never sent. With the outbox, OrderPaid is atomically committed with the status update.
 
-Scenario: Consumer processes PaymentCompleted, updates the order status to "Paid," and publishes OrderPaid. Without the outbox, a crash between the database commit and the publish means OrderPaid is never sent. With the outbox, OrderPaid is atomically committed with the status update.
+### ⚠️ Common Mistakes
 
-COMMON MISTAKES
+1. Not running **database migrations** to create the outbox tables.
+2. Not enabling **`UseBusOutbox()`** — the background delivery service.
+3. Setting `QueryDelay` too high, causing delayed message delivery.
+4. Not configuring `DuplicateDetectionWindow`.
+5. Using the transactional outbox without **Entity Framework Core** — MassTransit's outbox requires EF Core.
 
-1. Not running database migrations to create the OutboxMessage and related tables.
-2. Not enabling UseBusOutbox(), which activates the background delivery service.
-3. Setting QueryDelay too high, causing delayed message delivery.
-4. Not configuring DuplicateDetectionWindow, allowing potential duplicates during recovery.
-5. Using the transactional outbox without Entity Framework. MassTransit's outbox requires EF Core.
+---
 
+## 3.10 In-Memory Outbox vs Transactional Outbox
 
-==============================================================================
+**🔺 Advanced**
 
-3.10 IN-MEMORY OUTBOX VS TRANSACTIONAL OUTBOX
-==============================================================================
+| Aspect | **In-Memory Outbox** | **Transactional Outbox** |
+|--------|---------------------|--------------------------|
+| Storage | Held in memory | Written to database |
+| Survives crash | ❌ No | ✅ Yes |
+| DB dependency | None | Requires Entity Framework Core |
+| Latency | Lower | Higher (DB writes + polling) |
+| Atomicity with DB | ❌ No | ✅ Yes (same transaction) |
+| Deduplication | No | Yes (via `InboxState`) |
+| When sent | After consumer completes | By background service after commit |
 
-ADVANCED LEVEL
+### When to Use Which
 
-DETAILED COMPARISON
+**In-Memory Outbox** — When you want to prevent downstream events if consumer fails, but don't need strict atomicity. Good for consumers that don't persist data (send email, call API).
 
-IN-MEMORY OUTBOX (UseInMemoryOutbox):
-- Messages published during consumption are held in memory.
-- They are only sent to the broker AFTER the consumer completes successfully.
-- If the consumer fails, held messages are discarded.
-- Does NOT survive process crashes. If the process crashes after consumer completes but before messages are sent, they are lost.
-- No database dependency.
-- Lower latency (no database writes for outbox entries).
+**Transactional Outbox** — When you need atomicity between database changes and message publishing. Essential for event sourcing, CQRS, and any consumer that writes to a database.
 
-TRANSACTIONAL OUTBOX (AddEntityFrameworkOutbox):
-- Messages are stored in the database in the same transaction as business data.
-- A background service delivers them to the broker.
-- Survives process crashes. Messages are in the database and will be delivered when the service restarts.
-- Requires Entity Framework Core and database tables.
-- Higher latency (database writes and polling interval).
-- Provides deduplication via InboxState.
+### ⚠️ Common Mistakes
 
-WHEN TO USE WHICH
+1. Thinking the In-Memory Outbox provides **atomicity with the database** — it does not.
+2. **Using neither outbox** — by default, messages are sent DURING consumer processing; if consumer fails and retries, downstream messages are already sent.
+3. **Timing confusion:** Without outbox → sent DURING. In-Memory → sent AFTER. Transactional → sent by BACKGROUND SERVICE after commit.
 
-Use In-Memory Outbox when:
-- You want to prevent downstream events from being published if the consumer fails.
-- You do not have strict atomicity requirements between database writes and message publishing.
-- You want simplicity and low overhead.
-- Your consumer does not persist data (e.g., sends an email, calls an API).
+---
 
-Use Transactional Outbox when:
-- You need atomicity between database changes and message publishing.
-- You cannot afford to lose messages on process crashes.
-- You are implementing event sourcing or CQRS patterns.
-- You need deduplication of incoming messages (InboxState).
+## 3.11 Consumer Definitions
 
-COMMON MISTAKES
+**🔸 Intermediate**
 
-1. Thinking the In-Memory Outbox provides atomicity with the database. It does not; it only buffers outgoing messages.
-2. Using neither outbox. By default, messages published in a consumer are sent immediately, before the consumer finishes. If the consumer then fails and retries, the downstream messages have already been sent.
-3. Not understanding the timing: Without any outbox, messages are sent DURING consumer processing. With In-Memory Outbox, they are sent AFTER. With Transactional Outbox, they are sent by a BACKGROUND SERVICE after the transaction commits.
+Consumer Definitions encapsulate consumer configuration in a **reusable class** instead of configuring inline in `Program.cs`.
 
-
-==============================================================================
-
-3.11 CONSUMER DEFINITIONS
-==============================================================================
-
-INTERMEDIATE LEVEL
-
-DETAILED EXPLANATION
-
-Consumer Definitions provide a way to encapsulate consumer configuration in a reusable class instead of configuring inline in Program.cs.
-
-    public class OrderPlacedConsumerDefinition : ConsumerDefinition<OrderPlacedConsumer>
+```csharp
+public class OrderPlacedConsumerDefinition : ConsumerDefinition<OrderPlacedConsumer>
+{
+    public OrderPlacedConsumerDefinition()
     {
-        public OrderPlacedConsumerDefinition()
-        {
-            EndpointName = "order-placed-processing";
-            ConcurrentMessageLimit = 8;
-        }
-
-        protected override void ConfigureConsumer(
-            IReceiveEndpointConfigurator endpointConfigurator,
-            IConsumerConfigurator<OrderPlacedConsumer> consumerConfigurator,
-            IRegistrationContext context)
-        {
-            endpointConfigurator.UseDelayedRedelivery(r =>
-                r.Intervals(TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15)));
-
-            endpointConfigurator.UseMessageRetry(r =>
-            {
-                r.Immediate(3);
-                r.Handle<TransientException>();
-            });
-
-            endpointConfigurator.UseInMemoryOutbox(context);
-        }
+        EndpointName = "order-placed-processing";
+        ConcurrentMessageLimit = 8;
     }
 
-Registration:
-    services.AddMassTransit(x =>
+    protected override void ConfigureConsumer(
+        IReceiveEndpointConfigurator endpointConfigurator,
+        IConsumerConfigurator<OrderPlacedConsumer> consumerConfigurator,
+        IRegistrationContext context)
     {
-        // Auto-discovers and applies the definition
-        x.AddConsumer<OrderPlacedConsumer, OrderPlacedConsumerDefinition>();
+        endpointConfigurator.UseDelayedRedelivery(r =>
+            r.Intervals(TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15)));
 
-        // Or scan assembly for all consumers and definitions
-        x.AddConsumers(typeof(Program).Assembly);
-    });
+        endpointConfigurator.UseMessageRetry(r =>
+        {
+            r.Immediate(3);
+            r.Handle<TransientException>();
+        });
 
-Benefits:
-- Configuration lives with the consumer (cohesion).
-- Easy to test and reuse.
-- Cleaner Program.cs.
+        endpointConfigurator.UseInMemoryOutbox(context);
+    }
+}
 
+// Registration
+services.AddMassTransit(x =>
+{
+    x.AddConsumer<OrderPlacedConsumer, OrderPlacedConsumerDefinition>();
+    // Or scan assembly for all consumers and definitions
+    x.AddConsumers(typeof(Program).Assembly);
+});
+```
 
-==============================================================================
+**Benefits:** Configuration lives with the consumer (cohesion), easy to test/reuse, cleaner `Program.cs`.
 
-3.12 ENDPOINT CONFIGURATION
-==============================================================================
+---
 
-INTERMEDIATE LEVEL
+## 3.12 Endpoint Configuration
 
-DETAILED EXPLANATION
+**🔸 Intermediate**
 
-Endpoints define where consumers listen for messages. MassTransit provides several configuration approaches:
+### Configuration Approaches
 
-AUTO ENDPOINT CONFIGURATION (recommended for most cases):
-    cfg.ConfigureEndpoints(context);
-    // Creates one endpoint per consumer with conventional naming
+```csharp
+// Auto endpoint configuration (recommended)
+cfg.ConfigureEndpoints(context);
+// Creates one endpoint per consumer with conventional naming
 
-CUSTOM ENDPOINT:
-    cfg.ReceiveEndpoint("custom-queue-name", e =>
-    {
-        e.ConcurrentMessageLimit = 16;
-        e.PrefetchCount = 32;
-        e.UseMessageRetry(r => r.Immediate(3));
-        e.ConfigureConsumer<MyConsumer>(context);
-    });
+// Custom endpoint
+cfg.ReceiveEndpoint("custom-queue-name", e =>
+{
+    e.ConcurrentMessageLimit = 16;
+    e.PrefetchCount = 32;
+    e.UseMessageRetry(r => r.Immediate(3));
+    e.ConfigureConsumer<MyConsumer>(context);
+});
 
-ENDPOINT NAME FORMATTER:
-    cfg.ConfigureEndpoints(context, new KebabCaseEndpointNameFormatter("app", false));
-    // Consumer "OrderPlacedConsumer" -> queue "app-order-placed"
+// Endpoint name formatter
+cfg.ConfigureEndpoints(context, new KebabCaseEndpointNameFormatter("app", false));
+// Consumer "OrderPlacedConsumer" → queue "app-order-placed"
 
-TEMPORARY ENDPOINT (for request-response replies):
-    cfg.ReceiveEndpoint(e =>
-    {
-        // Auto-generated unique name, non-durable, auto-delete
-        e.ConfigureConsumer<TemporaryConsumer>(context);
-    });
+// Multi-consumer endpoint
+cfg.ReceiveEndpoint("shared-queue", e =>
+{
+    e.ConfigureConsumer<ConsumerA>(context);
+    e.ConfigureConsumer<ConsumerB>(context);
+    // Both share the same queue; messages routed by type
+});
+```
 
-MULTI-CONSUMER ENDPOINT:
-    cfg.ReceiveEndpoint("shared-queue", e =>
-    {
-        e.ConfigureConsumer<ConsumerA>(context);
-        e.ConfigureConsumer<ConsumerB>(context);
-        // Both consumers share the same queue
-        // Each message is routed to the appropriate consumer by type
-    });
+### Real-World Scenarios
 
-REAL-WORLD SCENARIOS
+**Scenario:** Different processing priorities. Create separate endpoints with different concurrency limits:
+```csharp
+cfg.ReceiveEndpoint("high-priority-orders", e =>
+{
+    e.ConcurrentMessageLimit = 32;
+    e.ConfigureConsumer<HighPriorityOrderConsumer>(context);
+});
+cfg.ReceiveEndpoint("low-priority-orders", e =>
+{
+    e.ConcurrentMessageLimit = 4;
+    e.ConfigureConsumer<LowPriorityOrderConsumer>(context);
+});
+```
 
-Scenario: Different processing priorities. Create separate endpoints with different concurrency limits:
-    cfg.ReceiveEndpoint("high-priority-orders", e =>
-    {
-        e.ConcurrentMessageLimit = 32;
-        e.ConfigureConsumer<HighPriorityOrderConsumer>(context);
-    });
-    cfg.ReceiveEndpoint("low-priority-orders", e =>
-    {
-        e.ConcurrentMessageLimit = 4;
-        e.ConfigureConsumer<LowPriorityOrderConsumer>(context);
-    });
+### ⚠️ Common Mistakes
 
-COMMON MISTAKES
+1. Multiple consumer types on the same endpoint with **incompatible configurations**.
+2. **Endpoint naming conflicts** between services — use a prefix or namespace.
+3. Not using `ConfigureEndpoints()` automatic naming, leading to inconsistent queue names.
 
-1. Multiple consumer types on the same endpoint with incompatible configurations (one needs retry, another does not).
-2. Endpoint naming conflicts between services. Use a prefix or namespace in the name.
-3. Not using ConfigureEndpoints() automatic naming, leading to inconsistent queue names.
+---
 
+## 3.13 Competing Consumers
 
-==============================================================================
+**🔹 Basic**
 
-3.13 COMPETING CONSUMERS
-==============================================================================
+**Competing consumers** is the pattern where multiple consumer instances share the same queue. RabbitMQ distributes messages, and each message is processed by **exactly one instance**.
 
-BASIC LEVEL
-
-DETAILED EXPLANATION
-
-Competing consumers is the pattern where multiple consumer instances share the same queue. RabbitMQ distributes messages across them, and each message is processed by exactly one consumer instance.
-
-HOW MASSTRANSIT IMPLEMENTS IT
-
-Automatic. Every instance of a service that configures the same receive endpoint automatically becomes a competing consumer. No special configuration needed.
-
-    // Service Instance 1: connects to queue "order-processing"
-    // Service Instance 2: connects to queue "order-processing"
-    // Service Instance 3: connects to queue "order-processing"
-    // RabbitMQ distributes messages among all three
+**Automatic in MassTransit** — every instance that configures the same receive endpoint becomes a competing consumer. No special configuration needed.
 
 Distribution is based on:
-- Round-robin across consumers that have available prefetch slots.
-- Consumers that have filled their prefetch buffer do not receive more messages.
-- If one consumer is slow, it fills its prefetch and RabbitMQ sends more to faster consumers.
+- **Round-robin** across consumers with available prefetch slots
+- Full prefetch buffer → no more messages sent to that consumer
+- Slow consumer fills its buffer → RabbitMQ sends more to faster consumers
 
-COMMON MISTAKES
+### ⚠️ Common Mistakes
 
-1. Assuming message ordering with competing consumers. Messages are processed out of order.
-2. Using in-memory state that is not shared across instances (caches, static variables).
-3. Not considering idempotency when scaling up. More consumers = more potential for duplicate processing during failures.
+1. Assuming **message ordering** with competing consumers — messages are processed out of order.
+2. Using **in-memory state** not shared across instances.
+3. Not considering **idempotency** when scaling up.
 
+---
 
-==============================================================================
+## 3.14 Fault Messages
 
-3.14 FAULT MESSAGES
-==============================================================================
+**🔸 Intermediate**
 
-INTERMEDIATE LEVEL
+When a consumer fails after all retries, MassTransit publishes a **`Fault<T>`** message containing the original message, exception details, host info, and timestamp.
 
-DETAILED EXPLANATION
+### Consuming Faults
 
-When a consumer fails (throws an unhandled exception after all retries), MassTransit publishes a Fault<T> message. This is a structured notification that a specific message failed processing.
-
-Fault<T> contains:
-- The original message
-- Exception details (type, message, stack trace)
-- Host information (machine name, process name)
-- Timestamp
-- FaultedMessageId
-
-HOW MASSTRANSIT IMPLEMENTS IT
-
-Consuming faults:
-    public class OrderPlacedFaultConsumer : IConsumer<Fault<IOrderPlaced>>
+```csharp
+public class OrderPlacedFaultConsumer : IConsumer<Fault<IOrderPlaced>>
+{
+    public async Task Consume(ConsumeContext<Fault<IOrderPlaced>> context)
     {
-        public async Task Consume(ConsumeContext<Fault<IOrderPlaced>> context)
-        {
-            var orderId = context.Message.Message.OrderId;
-            var exception = context.Message.Exceptions.First();
+        var orderId = context.Message.Message.OrderId;
+        var exception = context.Message.Exceptions.First();
 
-            _logger.LogError("Order {OrderId} processing failed: {ExceptionType}: {Message}",
-                orderId, exception.ExceptionType, exception.Message);
+        _logger.LogError("Order {OrderId} processing failed: {ExceptionType}: {Message}",
+            orderId, exception.ExceptionType, exception.Message);
 
-            // Compensating action
-            await _orderService.MarkAsFailed(orderId, exception.Message);
+        // Compensating action
+        await _orderService.MarkAsFailed(orderId, exception.Message);
 
-            // Alert operations
-            await _alertService.SendAlert($"Order processing failure: {orderId}");
-        }
+        // Alert operations
+        await _alertService.SendAlert($"Order processing failure: {orderId}");
     }
+}
+```
 
-Faults are published (not sent), meaning any interested consumer can subscribe. This enables:
-- Centralized error handling service.
-- Compensating actions in the originating service.
-- Error analytics and monitoring.
+Faults are **published** (not sent), so any interested consumer can subscribe. This enables centralized error handling, compensating actions, and error analytics.
 
-Fault<T> is also sent directly to the ResponseAddress if the original message was a request-response. This allows the caller to receive a structured error instead of just a timeout.
+### Real-World Scenarios
 
-REAL-WORLD SCENARIOS
+**Scenario 1:** OrderService publishes OrderPlaced. PaymentService fails processing. PaymentService publishes Fault<IOrderPlaced>. OrderService has a Fault<IOrderPlaced> consumer that marks the order as "Payment Failed" and notifies the customer.
 
-Scenario: OrderService publishes OrderPlaced. PaymentService fails processing. PaymentService publishes Fault<IOrderPlaced>. OrderService has a Fault<IOrderPlaced> consumer that marks the order as "Payment Failed" and notifies the customer.
+**Scenario 2:** Saga receives Fault<T> and transitions to a compensating state. The saga handles the fault event and triggers rollback logic.
 
-Scenario: Saga receives Fault<T> and transitions to a compensating state. The saga handles the fault event and triggers rollback logic.
+### ⚠️ Common Mistakes
 
-COMMON MISTAKES
+1. **Not consuming faults** — missing automated recovery opportunities.
+2. Fault consumers **themselves throwing exceptions** — creating infinite fault chains. Always wrap in try-catch.
+3. **Publishing faults manually** — MassTransit handles this automatically.
 
-1. Not consuming faults, missing the opportunity for automated recovery.
-2. Fault consumers themselves throwing exceptions, creating infinite fault chains. Always wrap fault consumer logic in try-catch.
-3. Publishing faults manually. MassTransit handles this automatically. Do not publish your own Fault<T>.
+---
 
+## 3.15 Scheduling Messages
 
-==============================================================================
+**🔸 Intermediate**
 
-3.15 SCHEDULING MESSAGES
-==============================================================================
+Message scheduling allows sending a message at a **future time**:
 
-INTERMEDIATE LEVEL
-
-DETAILED EXPLANATION
-
-Message scheduling allows you to send a message at a future time. Use cases:
-- Timeout handling in sagas ("If payment not received in 30 minutes, cancel order").
-- Delayed notifications ("Send follow-up email in 24 hours").
-- Periodic tasks ("Check order status every hour").
-
-HOW MASSTRANSIT IMPLEMENTS IT
-
-Option 1: RabbitMQ Delayed Message Exchange Plugin (recommended for RabbitMQ):
-    services.AddMassTransit(x =>
+```csharp
+// Option 1: RabbitMQ Delayed Message Exchange Plugin (recommended)
+services.AddMassTransit(x =>
+{
+    x.UsingRabbitMq((context, cfg) =>
     {
-        x.UsingRabbitMq((context, cfg) =>
-        {
-            cfg.UseDelayedMessageScheduler();
-            cfg.Host("localhost");
-        });
+        cfg.UseDelayedMessageScheduler();
+        cfg.Host("localhost");
     });
+});
 
-    // Scheduling a message
-    await context.SchedulePublish(
-        TimeSpan.FromMinutes(30),
-        new OrderPaymentTimeout { OrderId = orderId });
+// Scheduling a message
+await context.SchedulePublish(
+    TimeSpan.FromMinutes(30),
+    new OrderPaymentTimeout { OrderId = orderId });
 
-    // Or at a specific time
-    await context.SchedulePublish(
-        DateTime.UtcNow.AddHours(24),
-        new SendFollowUpEmail { CustomerId = customerId });
+// At a specific time
+await context.SchedulePublish(
+    DateTime.UtcNow.AddHours(24),
+    new SendFollowUpEmail { CustomerId = customerId });
+```
 
-Option 2: Quartz.NET Scheduler (for complex scheduling):
-    services.AddMassTransit(x =>
+### Cancelling Scheduled Messages
+
+```csharp
+var scheduledMessage = await context.SchedulePublish(
+    TimeSpan.FromMinutes(30),
+    new OrderPaymentTimeout { OrderId = orderId });
+
+// Cancel if payment received before timeout
+await context.CancelScheduledPublish<OrderPaymentTimeout>(
+    scheduledMessage.TokenId);
+```
+
+### In a Saga
+
+```csharp
+Schedule(() => PaymentTimeout, x => x.PaymentTimeoutTokenId,
+    s =>
     {
-        x.AddQuartzConsumers();
-        x.UsingRabbitMq((context, cfg) =>
-        {
-            cfg.UsePublishMessageScheduler();
-        });
+        s.Delay = TimeSpan.FromMinutes(30);
+        s.Received = e => e.CorrelateById(ctx => ctx.Message.OrderId);
     });
+```
 
-Option 3: Hangfire Scheduler:
-    x.UseHangfireScheduler();
+### ⚠️ Common Mistakes
 
-CANCELLING SCHEDULED MESSAGES
+1. Not installing the RabbitMQ **delayed message exchange plugin**.
+2. Scheduling a message but **not having a consumer** for it.
+3. Not **cancelling** scheduled messages when no longer needed.
+4. Using `Thread.Sleep` or `Task.Delay` inside consumers instead of scheduling.
 
-    // Store the token when scheduling
-    var scheduledMessage = await context.SchedulePublish(
-        TimeSpan.FromMinutes(30),
-        new OrderPaymentTimeout { OrderId = orderId });
+---
 
-    // Cancel if payment received before timeout
-    await context.CancelScheduledPublish<OrderPaymentTimeout>(
-        scheduledMessage.TokenId);
+## 3.16 Delayed Redelivery
 
-In a saga:
-    Schedule(() => PaymentTimeout, x => x.PaymentTimeoutTokenId,
-        s =>
+**🔸 Intermediate**
+
+> *Detailed in Section 1.9. Here we add MassTransit-specific implementation details.*
+
+```csharp
+e.UseDelayedRedelivery(r => r.Intervals(
+    TimeSpan.FromMinutes(1),
+    TimeSpan.FromMinutes(5),
+    TimeSpan.FromMinutes(15),
+    TimeSpan.FromHours(1)));
+
+e.UseMessageRetry(r => r.Immediate(3));
+```
+
+### Execution Flow
+
+```
+Message arrives → Consumer throws
+  → Retry 1 (immediate) → throws
+  → Retry 2 (immediate) → throws
+  → Retry 3 (immediate) → throws
+  → All retries exhausted
+  → Redeliver after 1 minute
+  → Message arrives as "new" delivery
+  → Consumer throws → Retry ×3 → All fail
+  → Redeliver after 5 minutes
+  → ... until all redelivery intervals exhausted
+  → Move to _error queue
+```
+
+> **⚠️ Critical:** You MUST configure `UseDelayedRedelivery` **BEFORE** `UseMessageRetry` in the pipeline. Order of configuration determines pipeline nesting.
+
+---
+
+## 3.17 Message Versioning
+
+**🔺 Advanced**
+
+In a distributed system, services are deployed independently. When you change a message contract, you must handle **both old and new versions simultaneously**.
+
+### Strategy 1: Additive-Only Changes (Preferred)
+
+Only add new optional properties. Never remove or rename.
+
+```csharp
+// Version 1
+public interface IOrderPlaced
+{
+    Guid OrderId { get; }
+    decimal Amount { get; }
+}
+
+// Version 2 (backward compatible)
+public interface IOrderPlaced
+{
+    Guid OrderId { get; }
+    decimal Amount { get; }
+    string Currency { get; }        // New, nullable/optional
+    string CustomerTier { get; }    // New, nullable/optional
+}
+```
+
+Old consumers handle V2 fine (extra properties ignored). New consumers handle V1 fine (new properties are null/default).
+
+### Strategy 2: Multiple Interface Versions
+
+```csharp
+public interface IOrderPlacedV1
+{
+    Guid OrderId { get; }
+    decimal Amount { get; }
+}
+
+public interface IOrderPlacedV2 : IOrderPlacedV1
+{
+    string Currency { get; }
+}
+
+// Consumer handles both versions
+public class OrderConsumer :
+    IConsumer<IOrderPlacedV1>,
+    IConsumer<IOrderPlacedV2>
+{
+    public Task Consume(ConsumeContext<IOrderPlacedV1> context) { ... }
+    public Task Consume(ConsumeContext<IOrderPlacedV2> context) { ... }
+}
+```
+
+### ⚠️ Common Mistakes
+
+1. **Removing properties** from message contracts, breaking existing consumers.
+2. **Renaming properties** without backward compatibility.
+3. **Changing property types** (int to string) without a new version.
+4. Not sharing contracts via **NuGet packages**, leading to drift.
+5. Using **concrete classes** instead of interfaces for contracts.
+
+---
+
+## 3.18 Correlation IDs
+
+**🔸 Intermediate**
+
+MassTransit uses several identifiers to trace and correlate messages:
+
+| ID | Purpose | Set By |
+|----|---------|--------|
+| **`MessageId`** | Unique per message | Auto-generated by MassTransit |
+| **`ConversationId`** | Shared across entire conversation chain | Auto-propagated |
+| **`CorrelationId`** | Business entity identifier (e.g., OrderId) | Application |
+| **`InitiatorId`** | MessageId of the message that initiated this one | Auto-set |
+| **`RequestId`** | Matches responses to requests | Auto-set for request-response |
+
+### Setting CorrelationId
+
+```csharp
+// Option 1: Property named CorrelationId (auto-mapped)
+public interface IOrderPlaced
+{
+    Guid CorrelationId { get; }
+}
+
+// Option 2: Explicit correlation configuration
+cfg.Send<IOrderPlaced>(x =>
+{
+    x.UseCorrelationId(m => m.OrderId);
+});
+
+// Option 3: Global correlation convention
+MessageCorrelation.UseCorrelationId<IOrderPlaced>(x => x.OrderId);
+```
+
+### Real-World Scenarios
+
+**Scenario:** Customer places order. OrderService generates ConversationId. This ID flows through OrderPlaced → PaymentProcessed → InventoryReserved → ShipmentCreated. In your log aggregation tool (Seq, ELK, Application Insights), filtering by ConversationId shows the entire business flow through all these microservices.
+
+### ⚠️ Common Mistakes
+
+1. Not setting `CorrelationId`, making it impossible to trace which entity a message relates to.
+2. Generating **new `ConversationId`s** inside consumers, breaking the trace chain.
+3. Confusing `CorrelationId` (business entity) with `ConversationId` (message chain).
+
+---
+
+## 3.19 ASP.NET Core DI Integration
+
+**🔸 Intermediate**
+
+### Full Registration Example
+
+```csharp
+services.AddMassTransit(x =>
+{
+    x.AddConsumers(typeof(Program).Assembly);
+    x.AddConsumer<OrderPlacedConsumer, OrderPlacedConsumerDefinition>();
+
+    x.AddSagaStateMachine<OrderSaga, OrderSagaState>()
+        .EntityFrameworkRepository(r =>
         {
-            s.Delay = TimeSpan.FromMinutes(30);
-            s.Received = e => e.CorrelateById(ctx => ctx.Message.OrderId);
+            r.ConcurrencyMode = ConcurrencyMode.Optimistic;
+            r.AddDbContext<SagaDbContext, SagaDbContextFactory>();
         });
 
-COMMON MISTAKES
+    x.AddRequestClient<ValidateOrder>();
 
-1. Not installing the RabbitMQ delayed message exchange plugin when using UseDelayedMessageScheduler.
-2. Scheduling a message but not having a consumer for it.
-3. Not cancelling scheduled messages when they are no longer needed, causing stale timeouts.
-4. Using Thread.Sleep or Task.Delay inside consumers instead of message scheduling.
-
-
-==============================================================================
-
-3.16 DELAYED REDELIVERY
-==============================================================================
-
-INTERMEDIATE LEVEL
-
-(Detailed in Section 1.9. Here we add MassTransit-specific implementation details.)
-
-DETAILED EXPLANATION
-
-Delayed Redelivery returns a failed message to the broker for redelivery at a future time. Unlike in-process retry, it frees the consumer thread and creates a new consume context on redelivery.
-
-HOW MASSTRANSIT IMPLEMENTS IT
-
-    e.UseDelayedRedelivery(r => r.Intervals(
-        TimeSpan.FromMinutes(1),
-        TimeSpan.FromMinutes(5),
-        TimeSpan.FromMinutes(15),
-        TimeSpan.FromHours(1)));
-
-    // Combined with retry for comprehensive failure handling
-    e.UseMessageRetry(r => r.Immediate(3));
-
-Execution flow:
-    Message arrives -> Consumer throws
-    -> Retry 1 (immediate) -> throws
-    -> Retry 2 (immediate) -> throws
-    -> Retry 3 (immediate) -> throws
-    -> All retries exhausted
-    -> Redeliver after 1 minute
-    -> Message arrives as "new" delivery
-    -> Consumer throws -> Retry x3 -> All fail
-    -> Redeliver after 5 minutes
-    -> ... and so on until all redelivery intervals are exhausted
-    -> Move to _error queue
-
-IMPORTANT: You MUST configure UseDelayedRedelivery BEFORE UseMessageRetry in the pipeline. The order of configuration determines the pipeline nesting.
-
-
-==============================================================================
-
-3.17 MESSAGE VERSIONING
-==============================================================================
-
-ADVANCED LEVEL
-
-DETAILED EXPLANATION
-
-In a distributed system, services are deployed independently. When you change a message contract, you must handle both old and new versions simultaneously.
-
-STRATEGIES
-
-Strategy 1: Additive-Only Changes (preferred):
-Only add new optional properties. Never remove or rename properties. Old consumers ignore new properties. New consumers use default values for missing properties.
-
-    // Version 1
-    public interface IOrderPlaced
+    x.UsingRabbitMq((context, cfg) =>
     {
-        Guid OrderId { get; }
-        decimal Amount { get; }
-    }
-
-    // Version 2 (backward compatible)
-    public interface IOrderPlaced
-    {
-        Guid OrderId { get; }
-        decimal Amount { get; }
-        string Currency { get; }        // New, nullable/optional
-        string CustomerTier { get; }    // New, nullable/optional
-    }
-
-Old consumers deserialize V2 messages fine (extra properties are ignored).
-New consumers handle V1 messages fine (new properties are null/default).
-
-Strategy 2: Multiple Interface Versions:
-    public interface IOrderPlacedV1
-    {
-        Guid OrderId { get; }
-        decimal Amount { get; }
-    }
-
-    public interface IOrderPlacedV2 : IOrderPlacedV1
-    {
-        string Currency { get; }
-    }
-
-    // Consumer handles both versions
-    public class OrderConsumer :
-        IConsumer<IOrderPlacedV1>,
-        IConsumer<IOrderPlacedV2>
-    {
-        public Task Consume(ConsumeContext<IOrderPlacedV1> context) { ... }
-        public Task Consume(ConsumeContext<IOrderPlacedV2> context) { ... }
-    }
-
-Strategy 3: Message Type URN:
-MassTransit uses the message type URN for deserialization, not the CLR type. This allows different services to use different CLR types for the same logical message as long as the URN matches.
-
-HOW MASSTRANSIT IMPLEMENTS IT
-
-MassTransit supports message versioning through:
-1. Interface-based contracts (additive properties are naturally handled).
-2. System.Text.Json or Newtonsoft.Json deserialization that ignores unknown properties.
-3. Type hierarchy exchanges that route base-type subscriptions to derived-type publications.
-4. Message type URN stored in message headers for type resolution.
-
-COMMON MISTAKES
-
-1. Removing properties from message contracts, breaking existing consumers.
-2. Renaming properties without maintaining backward compatibility.
-3. Changing property types (int to string) without a new message version.
-4. Not sharing contracts via NuGet packages, leading to drift between producer and consumer definitions.
-5. Using concrete classes instead of interfaces for contracts, reducing flexibility.
-
-
-==============================================================================
-
-3.18 CORRELATION IDS
-==============================================================================
-
-INTERMEDIATE LEVEL
-
-DETAILED EXPLANATION
-
-MassTransit uses several identifiers to trace and correlate messages across a distributed system:
-
-MessageId: Unique identifier for each message. Auto-generated by MassTransit.
-
-ConversationId: Shared across all messages in a conversation chain. Set on the first message and propagated to all downstream messages. Used for tracing the full lifecycle of a business operation.
-
-CorrelationId: Business-level identifier that ties messages to a specific entity (e.g., OrderId). Set by the application.
-
-InitiatorId: The MessageId of the message that initiated the current message. Used to trace parent-child message relationships.
-
-RequestId: Used in request-response to match responses to requests.
-
-HOW MASSTRANSIT IMPLEMENTS IT
-
-Setting CorrelationId:
-    // Option 1: Message property named CorrelationId
-    public interface IOrderPlaced
-    {
-        Guid CorrelationId { get; } // MassTransit auto-maps this
-    }
-
-    // Option 2: Explicit correlation configuration
-    cfg.Send<IOrderPlaced>(x =>
-    {
-        x.UseCorrelationId(m => m.OrderId);
+        cfg.Host(Configuration.GetConnectionString("RabbitMq"));
+        cfg.ConfigureEndpoints(context);
     });
+});
 
-    // Option 3: Global correlation convention
-    MessageCorrelation.UseCorrelationId<IOrderPlaced>(x => x.OrderId);
+// IHostedService is automatically registered to start/stop the bus
+```
 
-ConversationId propagation:
-    // Automatically propagated by MassTransit.
-    // First Publish/Send in a chain generates a ConversationId.
-    // All subsequent Publish/Send from consumers in that chain inherit it.
+### Available Interfaces for Injection
 
-Accessing in a consumer:
-    public async Task Consume(ConsumeContext<IOrderPlaced> context)
-    {
-        var messageId = context.MessageId;
-        var conversationId = context.ConversationId;
-        var correlationId = context.CorrelationId;
-        var initiatorId = context.InitiatorId;
+| Interface | Purpose |
+|-----------|---------|
+| `IPublishEndpoint` | Publish events |
+| `ISendEndpointProvider` | Send commands |
+| `IRequestClient<T>` | Request-response |
+| `IBus` | Bus control (rarely used in app code) |
+| `ConsumeContext` | Available inside consumers only |
 
-        _logger.LogInformation(
-            "Processing {MessageType} MessageId={MessageId} " +
-            "ConversationId={ConversationId} CorrelationId={CorrelationId}",
-            nameof(IOrderPlaced), messageId, conversationId, correlationId);
-    }
+### Scoped Services in Consumers
 
-REAL-WORLD SCENARIOS
+Consumers are created within a **scoped DI container per message**:
+- **Scoped services** (`DbContext`, `IUnitOfWork`) — fresh per message
+- **Transient services** — fresh per resolution
+- **Singleton services** — shared across all messages
 
-Scenario: Customer places order. OrderService generates ConversationId. This ID flows through OrderPlaced -> PaymentProcessed -> InventoryReserved -> ShipmentCreated. In your log aggregation tool (Seq, ELK, Application Insights), filtering by ConversationId shows the entire business flow.
+### Health Checks
 
-COMMON MISTAKES
+MassTransit registers ASP.NET Core health checks **automatically**:
 
-1. Not setting CorrelationId, making it impossible to trace which business entity a message relates to.
-2. Generating new ConversationIds inside consumers, breaking the trace chain.
-3. Confusing CorrelationId (business entity) with ConversationId (message chain).
+```csharp
+app.MapHealthChecks("/health");
+// Reports: Bus state, Endpoint state, RabbitMQ connection state
+```
 
+---
 
-==============================================================================
+## 3.20 Lifecycle of a Message
 
-3.19 ASP.NET CORE DI INTEGRATION
-==============================================================================
-
-INTERMEDIATE LEVEL
-
-DETAILED EXPLANATION
-
-MassTransit integrates deeply with ASP.NET Core's built-in dependency injection.
-
-REGISTRATION
-
-    services.AddMassTransit(x =>
-    {
-        // Add consumers from assembly
-        x.AddConsumers(typeof(Program).Assembly);
-
-        // Add specific consumers with definitions
-        x.AddConsumer<OrderPlacedConsumer, OrderPlacedConsumerDefinition>();
-
-        // Add sagas
-        x.AddSagaStateMachine<OrderSaga, OrderSagaState>()
-            .EntityFrameworkRepository(r =>
-            {
-                r.ConcurrencyMode = ConcurrencyMode.Optimistic;
-                r.AddDbContext<SagaDbContext, SagaDbContextFactory>();
-            });
-
-        // Add request clients
-        x.AddRequestClient<ValidateOrder>();
-
-        // Configure transport
-        x.UsingRabbitMq((context, cfg) =>
-        {
-            cfg.Host(Configuration.GetConnectionString("RabbitMq"));
-            cfg.ConfigureEndpoints(context);
-        });
-    });
-
-    // IHostedService is automatically registered to start/stop the bus
-
-SCOPED SERVICES IN CONSUMERS
-
-Consumers are created within a scoped DI container per message. This means:
-- Scoped services (DbContext, IUnitOfWork) are created fresh per message.
-- Transient services are created fresh per resolution.
-- Singleton services are shared across all messages.
-
-INJECTING MASSTRANSIT IN APPLICATION CODE
-
-Available interfaces for injection:
-    IPublishEndpoint         - Publish events
-    ISendEndpointProvider    - Send commands
-    IRequestClient<T>       - Request-response
-    IBus                    - Bus control (rarely used in app code)
-    ConsumeContext           - Available inside consumers only
-
-HEALTH CHECKS
-
-MassTransit registers ASP.NET Core health checks automatically:
-
-    // In Program.cs
-    app.MapHealthChecks("/health");
-
-    // MassTransit reports:
-    // - Bus state (started/stopped)
-    // - Endpoint state (ready/faulted)
-    // - RabbitMQ connection state
-
-
-==============================================================================
-
-3.20 LIFECYCLE OF A MESSAGE
-==============================================================================
-
-ADVANCED LEVEL
-
-DETAILED EXPLANATION
+**🔺 Advanced**
 
 Complete lifecycle of a published message in MassTransit + RabbitMQ:
 
-1. CREATION
-   Producer creates the message object and calls Publish<T> or Send<T>.
+| Step | Phase | Details |
+|------|-------|---------|
+| 1 | **Creation** | Producer calls `Publish<T>` or `Send<T>` |
+| 2 | **Serialization** | JSON envelope with headers: `MessageId`, `ConversationId`, `CorrelationId`, `MessageType` URNs, timestamps |
+| 3 | **Exchange Routing** | Publish → message type exchange (fanout). Send → destination queue exchange |
+| 4 | **Queue Storage** | RabbitMQ stores in target queue(s). Persistent → disk. Otherwise → memory |
+| 5 | **Delivery** | Consumer's channel pulls message (`basic.deliver`). Message enters "unacked" state |
+| 6 | **Deserialization** | `Content-Type` and `MessageType` headers used to deserialize to CLR type |
+| 7 | **Pipeline Execution** | Rescue → Redelivery → Retry → Outbox → Scope → Consumer Factory → `Consume()` |
+| 8 | **Consumer Execution** | Your `Consume()` method runs |
+| 9 | **Completion** | **Success:** ACK → message removed. **Failure:** Retry → Redelivery → `_error` queue → ACK |
+| 10 | **Downstream** | Messages published during consumption are delivered, and the cycle repeats |
 
-2. SERIALIZATION
-   MassTransit's serializer converts the message to JSON (default: System.Text.Json).
-   Headers are added: MessageId, ConversationId, CorrelationId, SourceAddress,
-   DestinationAddress, MessageType (array of URNs), Content-Type, timestamps.
+---
 
-3. EXCHANGE ROUTING
-   For Publish: Message sent to the message type exchange (fanout).
-   For Send: Message sent directly to the destination queue exchange.
+## 3.21 Message Serialization
 
-4. QUEUE STORAGE
-   RabbitMQ stores the message in the target queue(s).
-   If persistent, written to disk. Otherwise, held in memory.
+**🔸 Intermediate**
 
-5. DELIVERY TO CONSUMER
-   Consumer's RabbitMQ channel pulls the message (basic.deliver).
-   Message enters the "unacked" state in RabbitMQ.
+Default serializer: **`System.Text.Json`** (MassTransit v8+). Previous versions used `Newtonsoft.Json`.
 
-6. DESERIALIZATION
-   MassTransit reads the Content-Type and MessageType headers.
-   Message body is deserialized to the target CLR type.
+### Envelope Structure
 
-7. PIPELINE EXECUTION
-   Message flows through the middleware pipeline:
-   Rescue -> Redelivery -> Retry -> Outbox -> Scope -> Consumer Factory -> Consume()
-
-8. CONSUMER EXECUTION
-   Your Consume() method runs. Business logic executes.
-
-9. COMPLETION
-   SUCCESS: ACK sent to RabbitMQ. Message removed from queue. If using outbox, held messages are released.
-   FAILURE: Exception caught by retry filter. If retries exhausted, caught by redelivery or rescue filter. Eventually, message goes to _error queue and original is ACKed.
-
-10. DOWNSTREAM EFFECTS
-    Messages published during consumption (with or without outbox) are delivered to the broker and the cycle repeats for each downstream message.
-
-
-==============================================================================
-
-3.21 MESSAGE SERIALIZATION
-==============================================================================
-
-INTERMEDIATE LEVEL
-
-DETAILED EXPLANATION
-
-MassTransit serializes messages to a JSON envelope format that includes both headers and the message body.
-
-DEFAULT SERIALIZER: System.Text.Json (MassTransit v8+). Previous versions used Newtonsoft.Json.
-
-Envelope structure:
-    {
-        "messageId": "a8000000-...",
-        "conversationId": "a8000000-...",
-        "correlationId": "...",
-        "sourceAddress": "rabbitmq://localhost/source-queue",
-        "destinationAddress": "rabbitmq://localhost/dest-queue",
-        "messageType": [
-            "urn:message:Contracts:IOrderPlaced",
-            "urn:message:Contracts:IOrderEvent"
-        ],
-        "message": {
-            "orderId": "...",
-            "amount": 99.99,
-            "timestamp": "2024-01-15T10:30:00Z"
-        },
-        "headers": {
-            "custom-header": "value"
-        },
-        "host": {
-            "machineName": "SERVER-01",
-            "processName": "OrderService",
-            "processId": 12345
-        }
+```json
+{
+    "messageId": "a8000000-...",
+    "conversationId": "a8000000-...",
+    "correlationId": "...",
+    "sourceAddress": "rabbitmq://localhost/source-queue",
+    "destinationAddress": "rabbitmq://localhost/dest-queue",
+    "messageType": [
+        "urn:message:Contracts:IOrderPlaced",
+        "urn:message:Contracts:IOrderEvent"
+    ],
+    "message": {
+        "orderId": "...",
+        "amount": 99.99,
+        "timestamp": "2024-01-15T10:30:00Z"
+    },
+    "headers": {
+        "custom-header": "value"
+    },
+    "host": {
+        "machineName": "SERVER-01",
+        "processName": "OrderService",
+        "processId": 12345
     }
+}
+```
 
-HOW MASSTRANSIT IMPLEMENTS IT
+### Configuration
 
-Configuring serialization:
-    cfg.UseRawJsonSerializer();    // Raw JSON without envelope (for interop)
-    cfg.UseSystemTextJsonSerializer(); // Default in v8+
-    cfg.UseNewtonsoftJsonSerializer(); // Legacy, if needed
+```csharp
+cfg.UseRawJsonSerializer();            // Raw JSON without envelope (for interop)
+cfg.UseSystemTextJsonSerializer();     // Default in v8+
+cfg.UseNewtonsoftJsonSerializer();     // Legacy
 
-Custom serialization settings:
-    cfg.ConfigureJsonSerializerOptions(options =>
+cfg.ConfigureJsonSerializerOptions(options =>
+{
+    options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+    return options;
+});
+```
+
+### ⚠️ Common Mistakes
+
+1. Assuming **concrete class names** matter — MassTransit uses `messageType` URN, not CLR class name.
+2. Using **non-serializable types** in messages (Stream, DbContext).
+3. Breaking serialization by **changing property names** without `JsonPropertyName` attributes.
+
+---
+
+## 3.22 MassTransit-RabbitMQ Interaction
+
+**🔺 Advanced**
+
+### Connection Management
+
+- MassTransit creates a **single RabbitMQ connection** per bus instance.
+- Each receive endpoint gets its own **channel** on the shared connection.
+- Publishing uses a **separate channel** from consuming.
+- Channels are **multiplexed** over the single TCP connection.
+- MassTransit handles **automatic reconnection** with exponential backoff.
+
+### Topology Creation (on bus start)
+
+For each registered consumer, MassTransit declares:
+1. A **fanout exchange** named after the queue
+2. The **queue itself** (durable by default)
+3. **Binding** from queue exchange to queue
+4. For each message type the consumer handles:
+   - A **fanout exchange** named after the message type
+   - Binding from message type exchange to queue exchange
+   - If the message has base types, exchanges for each with inter-exchange bindings
+5. **Error and skipped queues** for each endpoint
+
+### Production Configuration
+
+```csharp
+x.UsingRabbitMq((context, cfg) =>
+{
+    cfg.Host("rabbitmq-cluster", h =>
     {
-        options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
-        options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
-        return options;
-    });
-
-For interoperability with non-MassTransit producers:
-    cfg.UseRawJsonSerializer(RawSerializerOptions.All);
-    // Accepts messages without the MassTransit envelope
-
-COMMON MISTAKES
-
-1. Assuming concrete class names matter for deserialization. MassTransit uses the messageType URN, not the CLR class name.
-2. Using non-serializable types in messages (e.g., Stream, DbContext).
-3. Breaking serialization by changing property names without JsonPropertyName attributes.
-4. Not testing deserialization with real messages when changing serializer settings.
-
-
-==============================================================================
-
-3.22 MASSTRANSIT-RABBITMQ INTERACTION
-==============================================================================
-
-ADVANCED LEVEL
-
-DETAILED EXPLANATION
-
-Understanding how MassTransit manages its RabbitMQ connection is crucial for production systems.
-
-CONNECTION MANAGEMENT:
-- MassTransit creates a SINGLE RabbitMQ connection per bus instance.
-- Each receive endpoint gets its own CHANNEL on the shared connection.
-- Publishing uses a separate channel from consuming.
-- Channels are multiplexed over the single TCP connection.
-- MassTransit handles automatic reconnection with exponential backoff.
-
-TOPOLOGY CREATION:
-When the bus starts:
-1. MassTransit connects to RabbitMQ.
-2. For each registered consumer, it declares:
-   a. A fanout exchange named after the queue.
-   b. The queue itself (durable by default).
-   c. Binding from the queue exchange to the queue.
-   d. For each message type the consumer handles:
-      - A fanout exchange named after the message type.
-      - Binding from the message type exchange to the queue exchange.
-      - If the message type has base types, exchanges for each base type with inter-exchange bindings.
-3. Error and skipped queues are declared for each endpoint.
-
-MONITORING RABBITMQ STATE:
-    // MassTransit exposes bus observers
-    public class BusObserver : IBusObserver
-    {
-        public Task PostCreate(IBus bus) => Task.CompletedTask;
-        public Task CreateFaulted(Exception exception) => Task.CompletedTask;
-        public Task PreStart(IBus bus) => Task.CompletedTask;
-        public Task PostStart(IBus bus, BusReady busReady) => Task.CompletedTask;
-        public Task StartFaulted(IBus bus, Exception exception) => Task.CompletedTask;
-        public Task PreStop(IBus bus) => Task.CompletedTask;
-        public Task PostStop(IBus bus) => Task.CompletedTask;
-        public Task StopFaulted(IBus bus, Exception exception) => Task.CompletedTask;
-    }
-
-    cfg.ConnectBusObserver(new BusObserver());
-
-PRODUCTION CONFIGURATION:
-    x.UsingRabbitMq((context, cfg) =>
-    {
-        cfg.Host("rabbitmq-cluster", h =>
+        h.Username("app-user");
+        h.Password("app-password");
+        h.Heartbeat(TimeSpan.FromSeconds(30));
+        h.RequestedChannelMax(100);
+        h.UseCluster(c =>
         {
-            h.Username("app-user");
-            h.Password("app-password");
-            h.Heartbeat(TimeSpan.FromSeconds(30));   // Connection keepalive
-            h.RequestedChannelMax(100);               // Max channels per connection
-            h.UseCluster(c =>
-            {
-                c.Node("rabbit-1");
-                c.Node("rabbit-2");
-                c.Node("rabbit-3");
-            });
-        });
-
-        cfg.UseDelayedMessageScheduler();
-
-        cfg.ConfigureEndpoints(context, e =>
-        {
-            e.SetQuorumQueue(3);
+            c.Node("rabbit-1");
+            c.Node("rabbit-2");
+            c.Node("rabbit-3");
         });
     });
 
+    cfg.UseDelayedMessageScheduler();
 
-==============================================================================
-END OF SECTION 3
-==============================================================================
+    cfg.ConfigureEndpoints(context, e =>
+    {
+        e.SetQuorumQueue(3);
+    });
+});
+```
+
+### Monitoring
+
+```csharp
+public class BusObserver : IBusObserver
+{
+    public Task PostCreate(IBus bus) => Task.CompletedTask;
+    public Task CreateFaulted(Exception exception) => Task.CompletedTask;
+    public Task PreStart(IBus bus) => Task.CompletedTask;
+    public Task PostStart(IBus bus, BusReady busReady) => Task.CompletedTask;
+    public Task StartFaulted(IBus bus, Exception exception) => Task.CompletedTask;
+    public Task PreStop(IBus bus) => Task.CompletedTask;
+    public Task PostStop(IBus bus) => Task.CompletedTask;
+    public Task StopFaulted(IBus bus, Exception exception) => Task.CompletedTask;
+}
+
+cfg.ConnectBusObserver(new BusObserver());
+```
+
+---
+
+*End of Section 3 — MassTransit Deep Dive*

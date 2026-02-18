@@ -1,571 +1,552 @@
-================================================================================
-SECTION 2 - GRAPHQL IN .NET
-PART A: GRAPHQL FUNDAMENTALS + IMPLEMENTATION
-================================================================================
+# Section 5: GraphQL in .NET
 
+> **Part A** — GraphQL Fundamentals + Implementation  
+> For Senior .NET Developers preparing for top-tier product company interviews
 
-WHAT IS GRAPHQL?
---------------------------------------------------------------------------------
+---
 
-Level: Basic
+## Table of Contents
+
+1. [What Is GraphQL?](#1-what-is-graphql)
+2. [GraphQL vs REST (Deep Comparison)](#2-graphql-vs-rest-deep-comparison)
+3. [Schema](#3-schema)
+4. [Queries, Mutations, and Subscriptions](#4-queries-mutations-and-subscriptions)
+5. [Resolvers](#5-resolvers)
+6. [Schema-First vs Code-First](#6-schema-first-vs-code-first)
+7. [Setting Up GraphQL Server](#7-setting-up-graphql-server-in-aspnet-core)
+8. [Dependency Injection in Resolvers](#8-dependency-injection-in-resolvers)
+9. [DataLoader Pattern](#9-dataloader-pattern)
+10. [Field Middleware](#10-field-middleware)
+11. [Authorization in GraphQL](#11-authorization-in-graphql)
+12. [Validation Rules and Error Handling](#12-validation-rules-and-error-handling)
+13. [Custom Scalars, Schema Stitching, and Federation](#13-custom-scalars-schema-stitching-and-federation)
+14. [Performance and Optimization](#14-performance-and-optimization)
+
+---
+
+## 1. What Is GraphQL?
+
+**Level: Basic**
 
 GraphQL is a query language for APIs and a runtime for executing those queries against your data. Developed by Facebook in 2012, open-sourced in 2015.
 
-Key Characteristics:
-- Client specifies exactly what data it needs (no more, no less).
-- Single endpoint (typically /graphql) for all operations.
-- Strongly typed schema defines the contract.
-- Introspective: clients can query the schema itself.
+### Key Characteristics
+-   **Precise fetching:** Client specifies exactly what data it needs (no more, no less).
+-   **Single endpoint:** Typically `/graphql` for all operations.
+-   **Strongly typed:** Schema defines the contract.
+-   **Introspective:** Clients can query the schema itself.
 
-In .NET Context:
+### In .NET Context
 Two main libraries:
-1. HotChocolate (ChilliCream) - Most popular, feature-rich, actively maintained.
-2. GraphQL.NET (Joe McBride) - Older, more manual control, less abstraction.
+1.  **HotChocolate (ChilliCream):** Most popular, feature-rich, actively maintained.
+2.  **GraphQL.NET (Joe McBride):** Older, more manual control, less abstraction.
 
-Real-World Usage:
-- Mobile apps needing flexible data queries (different screens need different data shapes).
-- API aggregation layers that combine multiple data sources.
-- When clients have varying data requirements and REST would cause over-fetching or under-fetching.
+### Real-World Usage
+-   Mobile apps needing flexible data queries (different screens need different data shapes).
+-   API aggregation layers that combine multiple data sources.
+-   When clients have varying data requirements and REST would cause over-fetching or under-fetching.
 
+---
 
-GRAPHQL vs REST (DEEP COMPARISON)
---------------------------------------------------------------------------------
+## 2. GraphQL vs REST (Deep Comparison)
 
-Level: Intermediate
+**Level: Intermediate**
 
-Data Fetching:
-  REST: Multiple endpoints, fixed response shapes.
-        GET /api/users/1 (returns all user fields)
-        GET /api/users/1/orders (separate request for orders)
-  GraphQL: Single endpoint, client specifies fields.
-        query { user(id: 1) { name email orders { total } } }
+### Data Fetching
+-   **REST:** Multiple endpoints, fixed response shapes.
+    -   `GET /api/users/1`
+    -   `GET /api/users/1/orders`
+-   **GraphQL:** Single endpoint, client specifies fields.
+    -   `query { user(id: 1) { name email orders { total } } }`
 
-Over-fetching:
-  REST: Returns all fields even if client needs only a few. Example: GET /api/users returns name, email, address, phone, preferences even if only name is needed.
-  GraphQL: Client requests exactly { user { name } }.
+### Over-fetching
+-   **REST:** Returns all fields even if client needs only a few.
+-   **GraphQL:** Client requests exactly `{ user { name } }`.
 
-Under-fetching:
-  REST: A single endpoint may not return related data, requiring multiple requests.
-  GraphQL: Client can request nested related data in a single query.
+### Under-fetching
+-   **REST:** A single endpoint may not return related data, requiring N+1 requests.
+-   **GraphQL:** Client can request nested related data in a single query.
 
-Endpoints:
-  REST: Multiple endpoints (one per resource).
-  GraphQL: Single /graphql endpoint.
+### Endpoints
+-   **REST:** Multiple endpoints (one per resource).
+-   **GraphQL:** Single `/graphql` endpoint.
 
-HTTP Caching:
-  REST: Excellent. GET requests are natively cached by HTTP infrastructure.
-  GraphQL: Difficult. All requests are POST to a single endpoint. Requires application-level caching.
+### HTTP Caching
+-   **REST:** Excellent. GET requests are natively cached by HTTP infrastructure.
+-   **GraphQL:** Difficult. All requests are POST. Requires application-level caching.
 
-Versioning:
-  REST: URL/header/query string versioning.
-  GraphQL: No versioning needed. Fields can be deprecated and new fields added without breaking clients.
+### Versioning
+-   **REST:** URL/header/query string versioning.
+-   **GraphQL:** No versioning needed. Fields can be deprecated and new fields added without breaking clients.
 
-Error Handling:
-  REST: HTTP status codes.
-  GraphQL: Always returns 200. Errors are in the response body under "errors" array.
+### Error Handling
+-   **REST:** HTTP status codes.
+-   **GraphQL:** Always returns 200. Errors are in the response body under "errors" array.
 
-Learning Curve:
-  REST: Lower. HTTP methods and status codes are well-understood.
-  GraphQL: Higher. Requires understanding schema, resolvers, queries, mutations, subscriptions, DataLoader, complexity analysis.
+### Learning Curve
+-   **REST:** Lower. HTTP methods and status codes are well-understood.
+-   **GraphQL:** Higher. Requires understanding schema, resolvers, mutations, DataLoader, complexity analysis.
 
+---
 
-SCHEMA
---------------------------------------------------------------------------------
+## 3. Schema
 
-Level: Basic
+**Level: Basic**
 
 The GraphQL schema defines the types, queries, mutations, and subscriptions available in the API. It is the contract between client and server.
 
-Schema Definition Language (SDL):
-  type Product {
-    id: ID!
-    name: String!
-    price: Float!
-    category: Category!
-    reviews: [Review!]!
-  }
+### Schema Definition Language (SDL)
+```graphql
+type Product {
+  id: ID!
+  name: String!
+  price: Float!
+  category: Category!
+  reviews: [Review!]!
+}
 
-  type Category {
-    id: ID!
-    name: String!
-    products: [Product!]!
-  }
+type Category {
+  id: ID!
+  name: String!
+  products: [Product!]!
+}
 
-  type Query {
-    products: [Product!]!
-    product(id: ID!): Product
-  }
+type Query {
+  products: [Product!]!
+  product(id: ID!): Product
+}
 
-  type Mutation {
-    createProduct(input: CreateProductInput!): Product!
-  }
+type Mutation {
+  createProduct(input: CreateProductInput!): Product!
+}
+```
 
-In HotChocolate (Code-First):
-  public class ProductType : ObjectType<Product>
-  {
-      protected override void Configure(IObjectTypeDescriptor<Product> descriptor)
-      {
-          descriptor.Field(p => p.Id).Type<NonNullType<IdType>>();
-          descriptor.Field(p => p.Name).Type<NonNullType<StringType>>();
-      }
-  }
+### In HotChocolate (Code-First)
 
-In HotChocolate (Annotation-Based, Recommended):
-  public class Query
-  {
-      public IQueryable<Product> GetProducts([Service] AppDbContext context)
-          => context.Products;
+**Annotation-Based (Recommended):**
+```csharp
+public class Query
+{
+    public IQueryable<Product> GetProducts([Service] AppDbContext context)
+        => context.Products;
 
-      public Product? GetProductById([Service] AppDbContext context, int id)
-          => context.Products.Find(id);
-  }
+    public Product? GetProductById([Service] AppDbContext context, int id)
+        => context.Products.Find(id);
+}
+```
 
-Scalar Types: Int, Float, String, Boolean, ID.
-Object Types: Custom types like Product, Category.
-Input Types: Used for mutation arguments.
-Enum Types: Mapped from C# enums.
+### Types
+-   **Scalar Types:** `Int`, `Float`, `String`, `Boolean`, `ID`.
+-   **Object Types:** Custom types like `Product`, `Category`.
+-   **Input Types:** Used for mutation arguments.
+-   **Enum Types:** Mapped from C# enums.
 
+---
 
-QUERIES, MUTATIONS, AND SUBSCRIPTIONS
---------------------------------------------------------------------------------
+## 4. Queries, Mutations, and Subscriptions
 
-Level: Basic to Intermediate
+**Level: Basic to Intermediate**
 
-Queries (Read Operations):
-  query {
-    product(id: "1") {
-      name
-      price
-      category {
-        name
-      }
-    }
-  }
-
-In HotChocolate:
-  public class Query
-  {
-      [UseProjection]
-      [UseFiltering]
-      [UseSorting]
-      public IQueryable<Product> GetProducts([Service] AppDbContext context)
-          => context.Products;
-  }
-
-Mutations (Write Operations):
-  mutation {
-    createProduct(input: { name: "Widget", price: 9.99, categoryId: 1 }) {
-      id
+### Queries (Read Operations)
+```graphql
+query {
+  product(id: "1") {
+    name
+    price
+    category {
       name
     }
   }
+}
+```
+**In HotChocolate:**
+```csharp
+public class Query
+{
+    [UseProjection]
+    [UseFiltering]
+    [UseSorting]
+    public IQueryable<Product> GetProducts([Service] AppDbContext context)
+        => context.Products;
+}
+```
 
-In HotChocolate:
-  public class Mutation
-  {
-      public async Task<Product> CreateProduct(
-          CreateProductInput input, [Service] AppDbContext context)
-      {
-          var product = new Product { Name = input.Name, Price = input.Price };
-          context.Products.Add(product);
-          await context.SaveChangesAsync();
-          return product;
-      }
+### Mutations (Write Operations)
+```graphql
+mutation {
+  createProduct(input: { name: "Widget", price: 9.99, categoryId: 1 }) {
+    id
+    name
   }
-
-Subscriptions (Real-Time):
-  subscription {
-    onProductCreated {
-      id
-      name
+}
+```
+**In HotChocolate:**
+```csharp
+public class Mutation
+{
+    public async Task<Product> CreateProduct(
+        CreateProductInput input, [Service] AppDbContext context)
+    {
+        var product = new Product { Name = input.Name, Price = input.Price };
+        context.Products.Add(product);
+        await context.SaveChangesAsync();
+        return product;
     }
+}
+```
+
+### Subscriptions (Real-Time)
+```graphql
+subscription {
+  onProductCreated {
+    id
+    name
   }
+}
+```
+**In HotChocolate:**
+```csharp
+public class Subscription
+{
+    [Subscribe]
+    [Topic("ProductCreated")]
+    public Product OnProductCreated([EventMessage] Product product) => product;
+}
+```
+Subscriptions use WebSocket transport (`graphql-ws` protocol). HotChocolate supports in-memory and **Redis-backed pub/sub** for multi-instance deployments.
 
-In HotChocolate:
-  public class Subscription
-  {
-      [Subscribe]
-      [Topic("ProductCreated")]
-      public Product OnProductCreated([EventMessage] Product product) => product;
-  }
+---
 
-  Subscriptions use WebSocket transport (graphql-ws protocol). HotChocolate supports in-memory and Redis-backed pub/sub for multi-instance deployments.
+## 5. Resolvers
 
-
-RESOLVERS
---------------------------------------------------------------------------------
-
-Level: Intermediate
+**Level: Intermediate**
 
 Resolvers are functions that compute the value of each field in the schema. They are the heart of GraphQL execution.
 
-How Resolvers Work:
-1. The execution engine starts at the root Query/Mutation type.
-2. For each requested field, it calls the corresponding resolver.
-3. For nested fields, it calls resolvers on the parent object's type.
-4. Resolvers can be synchronous or asynchronous.
+### How Resolvers Work
+1.  The execution engine starts at the root Query/Mutation type.
+2.  For each requested field, it calls the corresponding resolver.
+3.  For nested fields, it calls resolvers on the parent object's type.
+4.  Resolvers can be synchronous or asynchronous.
 
-In HotChocolate:
-Resolvers can be:
-- Methods on the Query/Mutation class
-- Extension methods on types
-- Resolver classes
+### In HotChocolate
+```csharp
+[ExtendObjectType(typeof(Product))]
+public class ProductResolvers
+{
+    public async Task<Category> GetCategory(
+        [Parent] Product product,
+        [Service] ICategoryService service)
+    {
+        return await service.GetByIdAsync(product.CategoryId);
+    }
+}
+```
+The `[Parent]` attribute gives access to the already-resolved parent object.
 
-  [ExtendObjectType(typeof(Product))]
-  public class ProductResolvers
-  {
-      public async Task<Category> GetCategory(
-          [Parent] Product product,
-          [Service] ICategoryService service)
-      {
-          return await service.GetByIdAsync(product.CategoryId);
-      }
-  }
+**Default Property Resolvers:**
+If a field on a type matches a property name, HotChocolate automatically creates a resolver that returns the property value. You only need explicit resolvers for computed fields or fetching related data.
 
-The [Parent] attribute gives access to the already-resolved parent object.
+---
 
-Default Property Resolvers:
-If a field on a type matches a property name, HotChocolate automatically creates a resolver that returns the property value. You only need explicit resolvers for computed fields or fields requiring additional data fetching.
+## 6. Schema-First vs Code-First
 
+**Level: Intermediate**
 
-SCHEMA-FIRST vs CODE-FIRST
---------------------------------------------------------------------------------
+### Schema-First
+-   Write SDL files first, then implement resolvers.
+-   Schema is the single source of truth.
+-   **Pros:** Clear contract, backend-agnostic, easier for API-first design.
+-   **Cons:** Mapping between schema and code can be tedious, refactoring is harder.
 
-Level: Intermediate
+### Code-First (HotChocolate Default)
+-   Write C# classes and types, schema is generated from code.
+-   **Pros:** Type safety, IDE support, easier refactoring, no manual mapping.
+-   **Cons:** Schema is implicit, may be harder for non-C# developers to understand.
 
-Schema-First:
-- Write SDL files first, then implement resolvers.
-- Schema is the single source of truth.
-- In GraphQL.NET: Load schema from .graphql files and connect resolver classes.
-- Pros: Clear contract, backend-agnostic, easier for API-first design.
-- Cons: Mapping between schema and code can be tedious, refactoring is harder.
+### Recommendation for .NET
+**Code-first with annotations** is the most productive approach in HotChocolate. It reduces boilerplate while maintaining type safety.
 
-Code-First (HotChocolate Default):
-- Write C# classes and types, schema is generated from code.
-- Two sub-approaches:
-  a. Annotation-based: Use attributes like [GraphQLType], [GraphQLNonNullType].
-  b. Fluent API: Use type descriptors (ObjectType<T>, Configure method).
-- Pros: Type safety, IDE support, easier refactoring, no manual mapping.
-- Cons: Schema is implicit, may be harder for non-C# developers to understand.
+---
 
-Recommendation for .NET:
-Code-first with annotations is the most productive approach in HotChocolate. It reduces boilerplate while maintaining type safety.
+## 7. Setting Up GraphQL Server in ASP.NET Core
 
+**Level: Basic**
 
-SETTING UP GRAPHQL SERVER IN ASP.NET CORE
---------------------------------------------------------------------------------
+### HotChocolate Setup
+```csharp
+// Program.cs
+builder.Services
+    .AddGraphQLServer()
+    .AddQueryType<Query>()
+    .AddMutationType<Mutation>()
+    .AddSubscriptionType<Subscription>()
+    .AddProjections()
+    .AddFiltering()
+    .AddSorting()
+    .RegisterDbContext<AppDbContext>();
 
-Level: Basic
-
-HotChocolate Setup:
-  // Program.cs
-  builder.Services
-      .AddGraphQLServer()
-      .AddQueryType<Query>()
-      .AddMutationType<Mutation>()
-      .AddSubscriptionType<Subscription>()
-      .AddProjections()
-      .AddFiltering()
-      .AddSorting()
-      .RegisterDbContext<AppDbContext>();
-
-  app.MapGraphQL();  // Maps to /graphql by default
+app.MapGraphQL();  // Maps to /graphql by default
+```
 
 This configures:
-- Schema generation from the Query, Mutation, Subscription types.
-- IQueryable support with projection, filtering, and sorting.
-- EF Core integration via RegisterDbContext.
-- Banana Cake Pop (GraphQL IDE) at /graphql when browsing in a browser.
+-   Schema generation from sources.
+-   IQueryable support with projection, filtering, and sorting.
+-   EF Core integration via `RegisterDbContext`.
+-   **Banana Cake Pop** (GraphQL IDE) at `/graphql`.
 
-GraphQL.NET Setup:
-  builder.Services.AddSingleton<ISchema, AppSchema>();
-  builder.Services.AddGraphQL(options => options.EnableMetrics = false)
-      .AddSystemTextJson();
+### GraphQL.NET Setup
+```csharp
+builder.Services.AddSingleton<ISchema, AppSchema>();
+builder.Services.AddGraphQL(options => options.EnableMetrics = false)
+    .AddSystemTextJson();
 
-  app.UseGraphQL<ISchema>();
+app.UseGraphQL<ISchema>();
+```
 
+---
 
-DEPENDENCY INJECTION IN RESOLVERS
---------------------------------------------------------------------------------
+## 8. Dependency Injection in Resolvers
 
-Level: Intermediate
+**Level: Intermediate**
 
-In HotChocolate:
-Resolvers support constructor injection and parameter injection.
+In HotChocolate, resolvers support constructor injection and parameter injection.
 
-Parameter Injection (Preferred):
-  public class Query
-  {
-      public async Task<List<Product>> GetProducts([Service] IProductService service)
-          => await service.GetAllAsync();
-  }
+### Parameter Injection (Preferred)
+```csharp
+public class Query
+{
+    public async Task<List<Product>> GetProducts([Service] IProductService service)
+        => await service.GetAllAsync();
+}
+```
+The `[Service]` attribute resolves the parameter from the DI container (optional in HotChocolate 13+).
 
-The [Service] attribute tells HotChocolate to resolve the parameter from the DI container. In HotChocolate 13+, [Service] is often optional as the framework infers service types.
+### Scoped Services
+GraphQL operations can contain multiple resolvers that may run in parallel. HotChocolate creates a **scope per request**, ensuring scoped services like DbContext work correctly.
 
-Scoped Services:
-GraphQL operations can contain multiple resolvers that may run in parallel. HotChocolate creates a scope per request, ensuring scoped services like DbContext work correctly.
+### Common Mistakes
+-   Registering `DbContext` as Singleton (not thread-safe).
+-   Not understanding that parallel resolver execution requires thread-safe services or DbContext pooling.
 
-Custom Service Provider:
-For advanced scenarios, you can configure a custom service scope for resolvers.
+---
 
-Common Mistakes:
-- Registering DbContext as Singleton (not thread-safe).
-- Not understanding that parallel resolver execution requires thread-safe services or DbContext pooling.
+## 9. DataLoader Pattern
 
+**Level: Advanced**
 
-DATALOADER PATTERN
---------------------------------------------------------------------------------
+The DataLoader pattern solves the **N+1 problem** by batching and caching data fetches within a single request.
 
-Level: Advanced
+### The N+1 Problem
+```graphql
+query { products { category { name } } }
+```
+-   **Without DataLoader:** 1 products query + 100 category queries = 101 queries.
+-   **With DataLoader:** 1 products query + 1 batch category query = 2 queries.
 
-The DataLoader pattern solves the N+1 problem by batching and caching data fetches within a single request.
+### Implementation in HotChocolate
+```csharp
+public class CategoryBatchDataLoader : BatchDataLoader<int, Category>
+{
+    private readonly ICategoryRepository _repo;
 
-The N+1 Problem:
-  query { products { category { name } } }
-  Without DataLoader:
-    1 query to get products (returns 100 products)
-    100 queries to get each product's category (N+1)
+    public CategoryBatchDataLoader(
+        ICategoryRepository repo, IBatchScheduler batchScheduler, DataLoaderOptions options)
+        : base(batchScheduler, options)
+    {
+        _repo = repo;
+    }
 
-  With DataLoader:
-    1 query to get products (returns 100 products)
-    1 batch query to get all referenced categories (2 total)
+    protected override async Task<IReadOnlyDictionary<int, Category>> LoadBatchAsync(
+        IReadOnlyList<int> keys, CancellationToken cancellationToken)
+    {
+        var categories = await _repo.GetByIdsAsync(keys, cancellationToken);
+        return categories.ToDictionary(c => c.Id);
+    }
+}
 
-Implementation in HotChocolate:
-  public class CategoryBatchDataLoader : BatchDataLoader<int, Category>
-  {
-      private readonly ICategoryRepository _repo;
+// In resolver:
+public async Task<Category> GetCategory(
+    [Parent] Product product,
+    CategoryBatchDataLoader dataLoader)
+{
+    return await dataLoader.LoadAsync(product.CategoryId);
+}
+```
 
-      public CategoryBatchDataLoader(
-          ICategoryRepository repo, IBatchScheduler batchScheduler, DataLoaderOptions options)
-          : base(batchScheduler, options)
-      {
-          _repo = repo;
-      }
+### Lifecycle
+DataLoaders are **scoped per request**. The cache is cleared between requests.
 
-      protected override async Task<IReadOnlyDictionary<int, Category>> LoadBatchAsync(
-          IReadOnlyList<int> keys, CancellationToken cancellationToken)
-      {
-          var categories = await _repo.GetByIdsAsync(keys, cancellationToken);
-          return categories.ToDictionary(c => c.Id);
-      }
-  }
+### Common Mistakes
+-   Not using DataLoaders, causing N+1 queries.
+-   Creating DataLoaders as singletons (cache leaks).
+-   Not implementing the batch function efficiently (should use WHERE IN).
 
-  // In resolver:
-  public async Task<Category> GetCategory(
-      [Parent] Product product,
-      CategoryBatchDataLoader dataLoader)
-  {
-      return await dataLoader.LoadAsync(product.CategoryId);
-  }
+---
 
-DataLoader Types:
-  BatchDataLoader<TKey, TValue>: Batches multiple LoadAsync calls into one batch call.
-  GroupedDataLoader<TKey, TValue>: For one-to-many relationships (one key maps to multiple values).
-  CacheDataLoader<TKey, TValue>: Caching only, no batching.
+## 10. Field Middleware
 
-Lifecycle: DataLoaders are scoped per request. The cache is cleared between requests.
-
-Common Mistakes:
-- Not using DataLoaders, causing N+1 queries.
-- Creating DataLoaders as singletons (cache leaks between requests).
-- Not implementing the batch function efficiently (should use WHERE IN queries).
-
-
-FIELD MIDDLEWARE
---------------------------------------------------------------------------------
-
-Level: Advanced
+**Level: Advanced**
 
 Field middleware intercepts resolver execution, similar to ASP.NET Core middleware but for individual fields.
 
-In HotChocolate:
-  descriptor.Field("name").Use(next => async context =>
-  {
-      // Before resolver
-      var startTime = DateTime.UtcNow;
+### In HotChocolate
+```csharp
+descriptor.Field("name").Use(next => async context =>
+{
+    // Before resolver
+    var startTime = DateTime.UtcNow;
 
-      await next(context);
+    await next(context);
 
-      // After resolver
-      var duration = DateTime.UtcNow - startTime;
-      context.ContextData["fieldDuration"] = duration;
-  });
+    // After resolver
+    var duration = DateTime.UtcNow - startTime;
+    context.ContextData["fieldDuration"] = duration;
+});
+```
 
-Use Cases:
-- Field-level authorization
-- Logging and tracing
-- Data transformation
-- Custom caching per field
+### Use Cases
+-   Field-level authorization.
+-   Logging and tracing.
+-   Data transformation.
+-   Custom caching per field.
 
+---
 
-AUTHORIZATION IN GRAPHQL
---------------------------------------------------------------------------------
+## 11. Authorization in GraphQL
 
-Level: Intermediate
+**Level: Intermediate**
 
-HotChocolate integrates with ASP.NET Core authorization:
-  builder.Services
-      .AddGraphQLServer()
-      .AddAuthorization();
+HotChocolate integrates with ASP.NET Core authorization.
 
-  public class Query
-  {
-      [Authorize]
-      public List<Product> GetProducts([Service] AppDbContext context)
-          => context.Products.ToList();
+### Code-First Authorization
+```csharp
+public class Query
+{
+    [Authorize]
+    public List<Product> GetProducts([Service] AppDbContext context)
+        => context.Products.ToList();
 
-      [Authorize(Roles = new[] { "Admin" })]
-      public Product? GetSecretProduct(int id) { ... }
+    [Authorize(Roles = new[] { "Admin" })]
+    public Product? GetSecretProduct(int id) { ... }
 
-      [Authorize(Policy = "CanViewProducts")]
-      public IQueryable<Product> GetFilteredProducts() { ... }
-  }
+    [Authorize(Policy = "CanViewProducts")]
+    public IQueryable<Product> GetFilteredProducts() { ... }
+}
+```
 
-Field-Level Authorization:
-  public class ProductType : ObjectType<Product>
-  {
-      protected override void Configure(IObjectTypeDescriptor<Product> descriptor)
-      {
-          descriptor.Field(p => p.InternalCost).Authorize("Admin");
-      }
-  }
+### Key Difference from REST
+In REST, authorization is per-endpoint. In GraphQL, authorization can be **per-field**, giving fine-grained control. A user might be able to query a product's name and price but not its internal cost.
 
-Key Difference from REST:
-In REST, authorization is per-endpoint. In GraphQL, authorization can be per-field, giving fine-grained control. A user might be able to query a product's name and price but not its cost or supplier information.
+---
 
+## 12. Validation Rules and Error Handling
 
-VALIDATION RULES AND ERROR HANDLING
---------------------------------------------------------------------------------
+**Level: Intermediate**
 
-Level: Intermediate
+### Validation Rules
+GraphQL has built-in validation (type checking, unknown fields, required arguments). You can add custom validation rules via `.AddValidationRule<T>()`.
 
-Validation Rules:
-GraphQL has built-in validation (type checking, unknown fields, required arguments). You can add custom validation rules.
+### Error Handling
+GraphQL always returns **HTTP 200**. Errors are in the response body:
+```json
+{
+  "data": null,
+  "errors": [
+    {
+      "message": "Product not found",
+      "locations": [{ "line": 2, "column": 3 }],
+      "path": ["product"],
+      "extensions": { "code": "PRODUCT_NOT_FOUND" }
+    }
+  ]
+}
+```
 
-In HotChocolate:
-  builder.Services.AddGraphQLServer()
-      .AddValidationRule<CustomValidationRule>();
+In HotChocolate, throw `GraphQLException` for client-visible errors:
+```csharp
+throw new GraphQLException(
+    ErrorBuilder.New()
+        .SetMessage("Product not found")
+        .SetCode("PRODUCT_NOT_FOUND")
+        .Build());
+```
 
-Error Handling:
-GraphQL always returns HTTP 200. Errors are in the response body:
-  {
-    "data": null,
-    "errors": [
-      {
-        "message": "Product not found",
-        "locations": [{ "line": 2, "column": 3 }],
-        "path": ["product"],
-        "extensions": {
-          "code": "PRODUCT_NOT_FOUND"
-        }
-      }
-    ]
-  }
+For unexpected errors, HotChocolate masks them by default to avoid leaking internal details.
 
-In HotChocolate, throw GraphQLException for client-visible errors:
-  throw new GraphQLException(
-      ErrorBuilder.New()
-          .SetMessage("Product not found")
-          .SetCode("PRODUCT_NOT_FOUND")
-          .Build());
+---
 
-For unexpected errors, HotChocolate masks them by default (returns "Unexpected Execution Error" in production) to avoid leaking internal details.
+## 13. Custom Scalars, Schema Stitching, and Federation
 
-Partial Results:
-GraphQL supports partial results. If one field's resolver fails, other fields still return data. The errors array contains the field-level error.
+**Level: Advanced**
 
+### Custom Scalars
+Extend the type system with custom types like `DateTime`, `Decimal`, `URL`, `EmailAddress`.
+```csharp
+public class EmailType : ScalarType<string> { ... }
+```
 
-CUSTOM SCALARS, SCHEMA STITCHING, AND FEDERATION
---------------------------------------------------------------------------------
-
-Level: Advanced
-
-Custom Scalars:
-Extend the type system with custom types like DateTime, Decimal, URL, EmailAddress.
-
-  public class EmailType : ScalarType<string>
-  {
-      public EmailType() : base("Email") { }
-      public override IValueNode ParseResult(object? resultValue) { ... }
-      public override object? ParseLiteral(IValueNode valueSyntax) { ... }
-      public override bool IsInstanceOfType(IValueNode valueSyntax) { ... }
-  }
-
-HotChocolate includes many extended scalars via HotChocolate.Types.Scalars.
-
-Schema Stitching:
+### Schema Stitching
 Combines multiple GraphQL schemas into a unified schema. The gateway merges types, queries, and mutations from downstream services.
+```csharp
+builder.Services.AddGraphQLServer()
+    .AddRemoteSchema("products")
+    .AddRemoteSchema("orders");
+```
 
-In HotChocolate:
-  builder.Services
-      .AddGraphQLServer()
-      .AddRemoteSchema("products")
-      .AddRemoteSchema("orders");
-
-Federation (Concept Level):
+### Federation (Concept Level)
 Apollo Federation pattern implemented in HotChocolate. Each service owns part of the schema and extends types from other services.
+```csharp
+[Key("id")]
+[ExtendServiceType]
+public class Product
+{
+    [External]
+    public int Id { get; set; }
 
-  [Key("id")]
-  [ExtendServiceType]
-  public class Product
-  {
-      [External]
-      public int Id { get; set; }
+    public List<Review> Reviews => ...;
+}
+```
+Federation allows teams to independently own their portion of the GraphQL schema while presenting a unified graph to clients.
 
-      public List<Review> Reviews => ...;
-  }
+---
 
-Federation allows teams to independently own their portion of the GraphQL schema while presenting a unified graph to clients. HotChocolate supports Apollo Federation v1 and v2.
+## 14. Performance and Optimization
 
+**Level: Advanced**
 
-PERFORMANCE AND OPTIMIZATION
---------------------------------------------------------------------------------
-
-Level: Advanced
-
-Batching:
+### Batching
 DataLoaders batch multiple individual data fetch requests into single batch queries. This is the primary optimization technique.
 
-Persisted Queries:
-Instead of sending the full query text with each request, clients send a hash. The server looks up the full query from a store. Benefits:
-- Reduces request payload size.
-- Prevents arbitrary queries (security).
-- Enables server-side query caching.
+### Persisted Queries
+Instead of sending the full query text with each request, clients send a **hash**. The server looks up the full query from a store.
+-   Reduces request payload size.
+-   Prevents arbitrary queries (security).
+-   Enables server-side query caching.
 
-In HotChocolate:
-  builder.Services.AddGraphQLServer()
-      .UsePersistedQueryPipeline()
-      .AddFileSystemQueryStorage("./persisted-queries");
-
-Complexity Analysis:
+### Complexity Analysis
 Assign a cost to each field and limit total query complexity.
-  builder.Services.AddGraphQLServer()
-      .AddMaxComplexityRule(1000)
-      .AddDefaultComplexityRules();
+```csharp
+builder.Services.AddGraphQLServer()
+    .AddMaxComplexityRule(1000);
+descriptor.Field(p => p.Reviews).Cost(10);
+```
 
-  descriptor.Field(p => p.Reviews).Cost(10);
-
-This prevents expensive queries like:
-  { products { reviews { author { reviews { author { reviews } } } } } }
-
-Depth Limiting:
+### Depth Limiting
 Limit nested query depth to prevent deeply nested queries.
-  builder.Services.AddGraphQLServer()
-      .SetMaxAllowedValidationErrors(10);
 
-  Use a custom depth rule or max execution depth configuration.
+### Caching Strategies
+-   Response caching: Cache entire query responses.
+-   Automatic Persisted Queries (APQ).
 
-Caching Strategies:
-- Response caching: Cache entire query responses.
-- Field-level caching: Cache resolver results for specific fields.
-- DataLoader caching: Automatic within-request caching.
-- Automatic Persisted Queries (APQ): Client sends hash, server checks cache, if miss, client resends full query.
-
-Execution Engine Internals:
+### Execution Engine Internals
 HotChocolate's execution pipeline:
-1. Parse the query string into an AST (Abstract Syntax Tree).
-2. Validate the AST against the schema.
-3. Optimize and compile the execution plan.
-4. Execute resolvers. Leaf fields are resolved first, then parent fields assemble results.
-5. HotChocolate uses parallel resolver execution by default for independent fields.
-6. Results are streamed if @defer or @stream directives are used.
+1.  Parse the query string into an AST.
+2.  Validate the AST.
+3.  Optimize and compile the execution plan.
+4.  Execute resolvers (parallel by default).
+5.  Stream results.
+
+---
+
+*End of Section 5 — GraphQL in .NET*

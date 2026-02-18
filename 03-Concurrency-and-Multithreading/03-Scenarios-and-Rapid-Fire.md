@@ -1,529 +1,246 @@
-INTERVIEW PREP - PART 3
-TOPIC: CONCURRENCY AND MULTITHREADING IN .NET
-LEVEL: SENIOR .NET DEVELOPER (6 YEARS EXPERIENCE)
+# Section 3: Concurrency & Multithreading — Scenarios & Rapid Fire
 
-================================================================================
-SECTION 4: SCENARIO-BASED QUESTIONS
-================================================================================
+> **Part 3 of 3** — Concurrency & Multithreading Interview Guide  
+> For Senior .NET Developers preparing for top-tier product company interviews
 
+---
 
-Q19: You have a REST API endpoint that receives orders. Each order triggers: email notification, inventory update, and audit log entry. Currently all three happen synchronously in the request pipeline, and response times are 2-3 seconds. How would you redesign this?
+## Table of Contents
 
-Answer:
+### Scenario-Based
+19. [Async Order Processing Pipeline](#q19-you-have-a-rest-api-endpoint-that-receives-orders-each-order-triggers-email-notification-inventory-update-and-audit-log-entry-currently-all-three-happen-synchronously-in-the-request-pipeline-and-response-times-are-2-3-seconds-how-would-you-redesign-this)
+20. [Thread-Unsafe Singleton Cache](#q20-your-application-has-a-singleton-service-that-caches-user-sessions-in-a-dictionarystring-usersession-users-report-intermittent-crashes-in-production-what-is-happening-and-how-do-you-fix-it)
+21. [Thread-Safe Rate Limiter](#q21-you-are-building-a-rate-limiter-that-allows-100-requests-per-second-per-api-key-how-would-you-implement-this-in-a-thread-safe-manner-for-a-single-instance-aspnet-core-application)
+22. [Data Processing Pipeline](#q22-your-team-has-a-data-processing-pipeline-that-reads-from-a-database-transforms-records-calls-an-external-api-for-enrichment-and-writes-results-to-another-database-the-pipeline-processes-1-million-records-currently-it-is-sequential-and-takes-8-hours-how-do-you-make-it-concurrent)
+23. [Thread Pool Starvation](#q23-you-observe-that-your-aspnet-core-applications-response-times-degrade-under-load-and-eventually-requests-start-timing-out-thread-pool-starvation-is-suspected-how-do-you-diagnose-and-fix-this)
+24. [Multi-Tenant Fair Scheduling](#q24-you-are-designing-a-multi-tenant-saas-application-where-tenants-can-trigger-computationally-expensive-report-generation-how-do-you-prevent-one-tenants-reports-from-starving-other-tenants)
 
-The core problem is synchronous, sequential execution of I/O-bound work that does not need to block the API response. The user only needs confirmation that the order was received, not that all downstream effects completed.
+### Rapid Fire (Q25–Q42)
+[Rapid Fire Questions](#rapid-fire-questions)
 
-Step 1: Return immediately after persisting the order.
-Save the order to the database within the request. Return HTTP 202 Accepted immediately. This brings response time down to the database round-trip only (typically 5-50ms).
+---
 
-Step 2: Offload side effects to a background processor using Channel<T>.
+## Q19: Async Order Processing Pipeline
 
-In the request handler:
-    await _orderChannel.Writer.WriteAsync(new OrderEvent(orderId, orderData));
-    return Accepted(new { orderId });
+**Scenario:** REST endpoint triggers email, inventory update, and audit log synchronously. Response: 2-3 seconds.
 
-In a BackgroundService:
-    await foreach (var evt in _orderChannel.Reader.ReadAllAsync(ct))
+### The Problem
+Synchronous execution of I/O-bound work blocks the API response. User only needs confirmation of receipt.
+
+### Step-by-Step Redesign
+
+**Step 1: Return Early**
+Save order to DB. Return `HTTP 202 Accepted` immediately (5-50ms).
+
+**Step 2: Offload to Background**
+Use `Channel<T>` to decouple request from processing.
+```csharp
+// Request Handler
+await _orderChannel.Writer.WriteAsync(new OrderEvent(orderId, orderData));
+return Accepted(new { orderId });
+
+// BackgroundService
+await foreach (var evt in _orderChannel.Reader.ReadAllAsync(ct))
+{
+    var tasks = new[] { SendEmail(evt), UpdateInventory(evt), Audit(evt) };
+    await Task.WhenAll(tasks);
+}
+```
+
+**Step 3: Reliability**
+If strict reliability is needed (survive process crash), use a Message Broker (RabbitMQ) instead of in-memory Channels.
+
+**Step 4: Independent Consumers**
+Split side effects into separate consumers. Email failure shouldn't block Inventory.
+
+### Architecture Evolution
+*   **v1 (Simple):** In-process Channel + BackgroundService.
+*   **v2 (Persistent):** Outbox pattern + DB polling.
+*   **v3 (Scalable):** Full message broker (RabbitMQ) with separate consumers.
+
+---
+
+## Q20: Thread-Unsafe Singleton Cache
+
+**Scenario:** Singleton uses `Dictionary<string, UserSession>`. Intermittent crashes.
+
+### What is Happening?
+`Dictionary` is NOT thread-safe. Concurrent writes trigger resizing, which can **corrupt internal hash chains**.
+*   **Infinite Loop:** Reader gets stuck in a corrupted linked list (100% CPU on one core).
+*   **NullReference:** Reader sees partially moved entry.
+*   **Stale Data:** Reader misses update.
+
+### Fix Options (Order of Preference)
+1.  **`ConcurrentDictionary`:** Drop-in replacement. Lock-free reads.
+2.  **`IMemoryCache`:** Built-in caching with expiration/eviction.
+3.  **`ImmutableDictionary` + `Interlocked.Exchange`:** For read-heavy, write-rare scenarios.
+4.  **`ReaderWriterLockSlim`:** If you need 99% reads and exact lock control.
+
+**Don't:** Wrap every access in `lock` (bottleneck). **Don't:** Use `volatile` (doesn't fix internal corruption).
+
+---
+
+## Q21: Thread-Safe Rate Limiter
+
+**Scenario:** 100 requests/sec per API key, single instance.
+
+### Custom Token Bucket (SemaphoreSlim)
+```csharp
+public class TokenBucketRateLimiter
+{
+    private readonly SemaphoreSlim _semaphore;
+    private readonly Timer _refillTimer;
+
+    public TokenBucketRateLimiter(int maxTokens, TimeSpan interval)
     {
-        var tasks = new[]
+        _semaphore = new SemaphoreSlim(maxTokens, maxTokens);
+        _refillTimer = new Timer(_ => 
         {
-            SendEmailAsync(evt),
-            UpdateInventoryAsync(evt),
-            WriteAuditLogAsync(evt)
-        };
-        var results = await Task.WhenAll(tasks);
-        // Handle individual failures
+            var add = maxTokens - _semaphore.CurrentCount;
+            if (add > 0) _semaphore.Release(add);
+        }, null, interval, interval);
     }
 
-Step 3: Handle failures for each side effect independently.
-Email failure should not block inventory. Inventory failure should not block audit. Use individual try-catch blocks or a resilience library like Polly for retries.
+    public async Task<bool> TryAcquireAsync(CancellationToken ct)
+        => await _semaphore.WaitAsync(0, ct);
+}
+```
 
-Step 4: If reliability requirements are stricter (email must eventually be sent even if the process crashes), use a message broker (RabbitMQ/MassTransit) with persistent messages instead of an in-process Channel.
+### Production: Built-in (.NET 7+)
+Use `Microsoft.AspNetCore.RateLimiting`:
+```csharp
+builder.Services.AddRateLimiter(o => o.AddFixedWindowLimiter("api", opt =>
+{
+    opt.PermitLimit = 100;
+    opt.Window = TimeSpan.FromSeconds(1);
+    opt.QueueLimit = 10;
+}));
+```
+Handles concurrency, partitioning by key, and `429` responses automatically.
 
-Step 5: Consider separate consumers for each side effect. This allows independent scaling and independent failure handling (e.g., email service is slow but inventory updates are fast).
+---
 
-Architecture evolution:
-- v1: In-process Channel with BackgroundService (simple, no infra dependency).
-- v2: Outbox pattern with database polling (survives process crashes).
-- v3: Full message broker with individual consumers per side effect (distributed, scalable).
+## Q22: Data Processing Pipeline
 
-What the interviewer is evaluating:
-- Understanding of decoupling request handling from processing.
-- Knowledge of backpressure and bounded channels.
-- Failure handling strategy for each independent side effect.
-- Ability to articulate trade-offs between simplicity and reliability.
+**Scenario:** 1M records: read → transform → API enrichment → write. Sequential = 8 hours.
 
-Follow-up questions:
-- What happens if the process crashes between saving the order and writing to the channel?
-- How do you handle duplicate processing (at-least-once delivery)?
-- How would you add monitoring to detect if the background queue is backing up?
+### Analysis
+*   **Bottleneck:** Sequential External API calls (1M HTTP requests).
+*   **Fix:** Parallelism + Pipelining.
 
+### Solution Steps
+1.  **Pipeline:** `Channel<Raw>` -> `Channel<Transformed>` -> `Channel<Enriched>`.
+2.  **Chunking:** Read DB in batches of 1000.
+3.  **Parallel API Calls:** Use `Parallel.ForEachAsync`.
+    ```csharp
+    await Parallel.ForEachAsync(batch, new ParallelOptions { MaxDegreeOfParallelism = 50 }, 
+        async (item, ct) => await item.EnrichAsync());
+    ```
+4.  **Bulk Write:** `SqlBulkCopy` or EF Core `ExecuteUpdate`.
+5.  **Backpressure:** Bounded channels prevent memory explosion if Writer is slow.
 
-Q20: Your application has a Singleton service that caches user sessions in a Dictionary<string, UserSession>. Users report intermittent crashes in production. What is happening and how do you fix it?
+**Result:** 8 hours -> < 1 hour (depending on API limit).
 
-Answer:
+---
 
-Dictionary<string, UserSession> is not thread-safe. In ASP.NET Core, a Singleton service is shared across all requests, which execute concurrently on different thread pool threads.
+## Q23: Thread Pool Starvation
 
-What is happening internally:
-Dictionary uses a hash table with arrays of buckets and entries. When two threads simultaneously trigger a resize operation (when the load factor exceeds the threshold), the internal arrays can be corrupted. Specifically:
-- A thread may follow a corrupted hash chain and enter an infinite loop, causing 100% CPU on one core and a hung request.
-- A thread may read a partially written entry, getting a null reference where it expected a value, causing NullReferenceException.
-- A thread may read an entry that was moved during resize but not yet updated, getting stale data.
+**Scenario:** Response times degrade under load, eventual timeouts.
 
-The crashes are intermittent because they depend on exact timing of concurrent operations. This makes them nearly impossible to reproduce in development or testing.
+### Diagnosis
+Use `dotnet-counters monitor -p <pid> System.Runtime`.
+*   **Signals:**
+    *   Thread Count growing slowly (1/sec).
+    *   Queue Length increasing.
+    *   Throughput dropping.
 
-How to diagnose:
-1. CPU profiling or thread dumps showing threads stuck inside Dictionary methods (FindEntry, Insert, Resize).
-2. NullReferenceExceptions with stack traces pointing inside Dictionary internals.
-3. High CPU usage on a single core while other cores are idle (infinite loop in hash chain).
-
-Fix options in order of preference:
-
-Option 1: Use ConcurrentDictionary<string, UserSession>.
-Drop-in replacement for most read/write patterns. Fine-grained locking with lock stripes. Concurrent reads are lock-free.
+### Common Causes & Fixes
+1.  **Sync-over-Async:** `.Result` / `.Wait()` blocks threads. **Fix:** Async all the way.
+2.  **Sync I/O:** `File.ReadAllText`, Sync DB calls. **Fix:** Use Async APIs.
+3.  **`Thread.Sleep`:** Blocks thread. **Fix:** `await Task.Delay`.
+4.  **Long-held Locks:** Blocking while holding a lock. **Fix:** `SemaphoreSlim.WaitAsync`.
+5.  **Excessive `Task.Run`:** Spawning CPU work per request. **Fix:** Limit concurrency.
 
-Option 2: Use IMemoryCache with expiration.
-Better abstraction for caching. Supports size limits, expiration policies, and eviction callbacks. Thread-safe internally.
-
-Option 3: ImmutableDictionary with Interlocked.Exchange.
-Works well if updates are infrequent. Readers are completely lock-free.
-
-Option 4: Protect the Dictionary with ReaderWriterLockSlim.
-Use if you need exact control and the read-to-write ratio is very high (99% reads).
+**Mitigation:** `ThreadPool.SetMinThreads(min, min)` (Band-aid, doesn't fix root cause).
 
-What NOT to do:
-- Do NOT wrap every Dictionary access in lock(_dictionary). While this fixes the crashes, it serializes all request processing through this lock, creating a massive bottleneck.
-- Do NOT make the Dictionary field volatile thinking that fixes thread safety. Volatile only affects the reference read/write, not the internal state mutations.
+---
 
-What the interviewer is evaluating:
-- Ability to diagnose symptoms of thread safety violations.
-- Understanding of why Dictionary is not thread-safe internally.
-- Knowledge of appropriate replacement data structures.
-- Understanding of the trade-offs between different solutions.
+## Q24: Multi-Tenant Fair Scheduling
 
+**Scenario:** One tenant's 1,000 reports starves other tenants.
 
-Q21: You are building a rate limiter that allows 100 requests per second per API key. How would you implement this in a thread-safe manner for a single-instance ASP.NET Core application?
+### Layered Defense
+1.  **Isolation:** Per-tenant `Channel<Report>`.
+2.  **Fairness:** Round-robin consumer (reads 1 from A, 1 from B...).
+3.  **Throttling:** Per-tenant `SemaphoreSlim(3, 3)`. Limit concurrent reports per tenant.
+4.  **Global Limit:** Global `SemaphoreSlim(10, 10)` to protect CPU.
+5.  **Timeout:** `CancellationTokenSource` with timeout.
 
-Answer:
+**Production:** Use Hangfire/RabbitMQ with separate queues per Tenant Tier (Premium vs Free).
 
-Approach: Sliding window fixed counter using ConcurrentDictionary and Interlocked.
+---
 
-Data structure:
-    public class RateLimitEntry
-    {
-        public long WindowStart;  // Ticks
-        public int Count;
-    }
+## Rapid Fire Questions
 
-    private readonly ConcurrentDictionary<string, RateLimitEntry> _limits = new();
+### Q25: Task.Run vs Task.Factory.StartNew?
+`Task.Run` is a safe wrapper with defaults (ThreadPool, DenyChildAttach). `StartNew` allows custom schedulers and `LongRunning` (dedicated thread). **Always use `Task.Run`** unless you need `LongRunning`. Careful: `StartNew` with async delegate returns `Task<Task>` (must `.Unwrap()`).
 
-For each request:
-    public bool IsAllowed(string apiKey)
-    {
-        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var entry = _limits.GetOrAdd(apiKey, _ => new RateLimitEntry());
+### Q26: ConfigureAwait(false)?
+Tells the awaiter not to capture `SynchronizationContext`. **Use in libraries** to avoid deadlocks (in legacy ASP.NET/UI apps) and improve perf. Ignored in ASP.NET Core (no context) but good practice.
 
-        // Check if we are in the current window
-        var windowStart = Interlocked.Read(ref entry.WindowStart);
-        if (windowStart != now)
-        {
-            // New window - try to reset
-            if (Interlocked.CompareExchange(ref entry.WindowStart, now, windowStart) == windowStart)
-            {
-                Interlocked.Exchange(ref entry.Count, 1);
-                return true;
-            }
-        }
+### Q27: Awaiting a completed Task?
+Continues **synchronously**. No context switch. `ValueTask` optimizes this by avoiding allocation for sync completion.
 
-        // Same window - increment and check
-        var count = Interlocked.Increment(ref entry.Count);
-        return count <= 100;
-    }
-
-This approach has a subtle race condition at window boundaries: two threads might both see a window change, one resets the counter while the other has already incremented based on the old window. For production, a more robust approach is the token bucket or sliding window log algorithm.
-
-Better production approach: Token bucket with SemaphoreSlim.
-
-    public class TokenBucketRateLimiter
-    {
-        private readonly SemaphoreSlim _semaphore;
-        private readonly Timer _refillTimer;
-
-        public TokenBucketRateLimiter(int maxTokens, TimeSpan refillInterval)
-        {
-            _semaphore = new SemaphoreSlim(maxTokens, maxTokens);
-            _refillTimer = new Timer(_ =>
-            {
-                // Refill tokens
-                int tokensToAdd = maxTokens - _semaphore.CurrentCount;
-                if (tokensToAdd > 0) _semaphore.Release(tokensToAdd);
-            }, null, refillInterval, refillInterval);
-        }
-
-        public async Task<bool> TryAcquireAsync(CancellationToken ct)
-        {
-            return await _semaphore.WaitAsync(0, ct);
-        }
-    }
-
-Best production approach: Use the built-in rate limiting middleware in .NET 7+ (Microsoft.AspNetCore.RateLimiting):
-
-    builder.Services.AddRateLimiter(options =>
-    {
-        options.AddFixedWindowLimiter("api", opt =>
-        {
-            opt.PermitLimit = 100;
-            opt.Window = TimeSpan.FromSeconds(1);
-            opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-            opt.QueueLimit = 10;
-        });
-    });
-
-The built-in middleware handles concurrency, partitioning by API key, queuing, and response formatting (429 Too Many Requests).
-
-What the interviewer is evaluating:
-- Understanding of atomic operations and their limitations.
-- Ability to identify race conditions in your own code.
-- Knowledge of production-ready alternatives.
-- Awareness of the built-in rate limiting in modern .NET.
-
-
-Q22: Your team has a data processing pipeline that reads from a database, transforms records, calls an external API for enrichment, and writes results to another database. The pipeline processes 1 million records. Currently it is sequential and takes 8 hours. How do you make it concurrent?
-
-Answer:
-
-Analysis of bottlenecks:
-- Database read: likely I/O bound, can be batched.
-- Transformation: CPU bound, can be parallelized.
-- External API call: I/O bound, major bottleneck if sequential (1M serial HTTP calls).
-- Database write: I/O bound, can be batched.
-
-Step 1: Pipeline architecture using Channels.
-
-Create three channels forming a pipeline:
-    Channel<RawRecord[]> readChannel (reader -> transformer)
-    Channel<TransformedRecord[]> transformChannel (transformer -> enricher)
-    Channel<EnrichedRecord[]> writeChannel (enricher -> writer)
-
-Step 2: Batch reading.
-Read records in batches of 1,000-5,000 from the database using cursor-based pagination. Each batch is written to readChannel.
-
-Step 3: Parallel transformation.
-Multiple consumer tasks read batches from readChannel, transform them, and write to transformChannel. Use Environment.ProcessorCount workers.
-
-Step 4: Controlled concurrent API calls.
-This is the critical bottleneck. Use Parallel.ForEachAsync with MaxDegreeOfParallelism set based on what the external API can handle (e.g., 20-50 concurrent requests). Use Polly for retry with exponential backoff and circuit breaker.
+### Q28: Can you use CancellationToken with lock?
+No. `lock` is language usage of `Monitor`. Use `SemaphoreSlim(1, 1).WaitAsync(ct)` for cancellable mutual exclusion.
 
-    await Parallel.ForEachAsync(
-        transformedBatch,
-        new ParallelOptions { MaxDegreeOfParallelism = 30 },
-        async (record, ct) =>
-        {
-            record.Enrichment = await _retryPolicy.ExecuteAsync(
-                () => _apiClient.EnrichAsync(record, ct));
-        });
-
-Step 5: Batch writing.
-Consumer reads from writeChannel and performs bulk insert/update using SqlBulkCopy or EF Core's ExecuteUpdate with batching.
-
-Step 6: Backpressure.
-Use bounded channels at each stage:
-- readChannel: bounded to 10 batches (limits memory usage).
-- transformChannel: bounded to 10 batches.
-- writeChannel: bounded to 5 batches.
+### Q29: Data race vs race condition?
+*   **Data Race:** Hardware level. Two threads access address, one writes, no sync. Undefined behavior.
+*   **Race Condition:** Logic/Timing level. "Check-then-act" bug where state changes in between.
 
-If the writer is slow, backpressure propagates backward, slowing down readers. This prevents memory overflow.
+### Q30: Parallel.For vs PLINQ?
+`Parallel.For` for side-effects (parallel loop). `PLINQ` (`AsParallel`) for data transformation (Map/Reduce). `PLINQ` supports ordering (`AsOrdered`). Neither is for Async I/O.
 
-Expected performance:
-- With 30 concurrent API calls and batch I/O: total time drops from 8 hours to approximately 30-60 minutes depending on API latency.
-- With 100 concurrent API calls (if the API allows): potentially under 15 minutes.
+### Q31: How does the Thread Pool decide when to add threads?
+Starts at MinThreads. Then uses **Hill Climbing** algorithm: measures throughput, adds/removes threads slowly (1 every 500ms) to find optimal count. This slow ramp-up causes starvation if bursts are too high.
 
-Alternative: Use TPL Dataflow for a cleaner pipeline abstraction:
+### Q32: ManualResetEvent vs AutoResetEvent?
+*   **Manual:** Like a gate. Stays open until closed.
+*   **Auto:** Like a turnstile. Lets one through, then closes automatically.
+*   *Modern:* Prefer `SemaphoreSlim` or `TaskCompletionSource`.
 
-    var readBlock = new TransformBlock<int, RawRecord[]>(pageNum => ReadBatch(pageNum));
-    var transformBlock = new TransformBlock<RawRecord[], TransformedRecord[]>(
-        batch => Transform(batch),
-        new ExecutionDataflowBlockOptions { MaxDegreeOfParallelism = 4 });
-    var enrichBlock = new TransformBlock<TransformedRecord[], EnrichedRecord[]>(
-        batch => EnrichBatch(batch),
-        new ExecutionDataflowBlockOptions { MaxDegreeOfParallelism = 30, BoundedCapacity = 10 });
-    var writeBlock = new ActionBlock<EnrichedRecord[]>(
-        batch => WriteBatch(batch));
+### Q33: TaskCompletionSource?
+Allows creating a `Task` controlled manually (`SetResult`, `SetException`). Bridges Event/Callback code to Async/Await.
 
-    readBlock.LinkTo(transformBlock);
-    transformBlock.LinkTo(enrichBlock);
-    enrichBlock.LinkTo(writeBlock);
+### Q34: How do Frozen Collections help?
+`FrozenDictionary` (.NET 8): Optimized for **read-only** throughput. O(1) loopups. Thread-safe (immutable). Faster than `ConcurrentDictionary`.
 
-What the interviewer is evaluating:
-- Ability to decompose a pipeline into concurrent stages.
-- Understanding of bounded buffers and backpressure.
-- Knowledge of controlling concurrency for external service calls.
-- Awareness of resilience patterns (retry, circuit breaker).
-- Understanding of batch processing for database I/O efficiency.
+### Q35: Thread.Sleep vs Task.Delay vs SpinWait?
+*   `Thread.Sleep`: **Blocks** thread (bad).
+*   `Task.Delay`: **Yields** thread (timer callback) (good for async).
+*   `SpinWait`: **Burns CPU** (busy look). Use for microsecond waits only.
 
+### Q36: Stopping BackgroundService safely?
+Trigger `CancellationToken`. `ExecuteAsync` must observe it. `ReadAllAsync` will exit loop. Set `ShutdownTimeout` for grace period.
 
-Q23: You observe that your ASP.NET Core application's response times degrade under load and eventually requests start timing out. Thread pool starvation is suspected. How do you diagnose and fix this?
+### Q37: Forgotten ChannelWriter.Complete?
+Reader waits forever. Service never stops. App hangs on shutdown. **Always complete in finally.**
 
-Answer:
+### Q38: Lock convoy?
+Thread holding lock gets preempted -> others queue up -> lock released -> next thread takes it and gets preempted. Queue grows. Throughput crashes. Fix: `SpinLock` (for tiny sections) or lock-free.
 
-Diagnosis step 1: Confirm thread pool starvation.
-Use dotnet-counters:
-    dotnet-counters monitor --counters System.Runtime -p <pid>
+### Q39: TaskCreationOptions.LongRunning?
+Creates a **dedicated thread** (not ThreadPool). Use for blocking loops (while true). Do NOT use for async code (thread is freed at await).
 
-Watch these metrics:
-- ThreadPool Thread Count: if it keeps growing slowly (one per second), starvation is occurring.
-- ThreadPool Queue Length: if this keeps growing, work items are queuing faster than threads can process them.
-- ThreadPool Completed Work Items / sec: if this drops while queue length grows, threads are blocked.
+### Q40: Async Dispose pattern?
+Use `Interlocked` flag + reference counting to ensure no new work starts and existing work drains before releasing resources.
 
-Diagnosis step 2: Thread dump analysis.
-Capture a dump:
-    dotnet-dump collect -p <pid>
-    dotnet-dump analyze <dump-file>
-    > clrthreads
-    > dumpasync
+### Q41: ConcurrentDictionary.GetOrAdd duplicates?
+Value factory can run multiple times (concurrency). Fix: Use `Lazy<T>` as the value type to ensure singleton creation.
 
-Look for:
-- Many threads showing stack traces in synchronous blocking calls (.Result, .Wait(), Thread.Sleep, synchronous I/O).
-- Threads waiting on locks.
-- Threads in WaitHandle.WaitOne or ManualResetEventSlim.Wait.
+### Q42: Unsynchronized List access?
+**Undefined.** Items overwritten, count wrong, `IndexOutOfRangeException`, or infinite loops. Use `ConcurrentBag` or lock.
 
-Diagnosis step 3: Enable EventSource tracing.
-Microsoft-Diagnostics-DiagnosticSource events show thread pool starvation events.
+---
 
-Common Causes and Fixes:
-
-Cause 1: Sync-over-async (.Result, .Wait(), .GetAwaiter().GetResult())
-Fix: Convert to async all the way. If a legacy library requires sync, use Task.Run to offload to a separate thread (not ideal but better than blocking the request thread).
-
-Cause 2: Synchronous I/O (synchronous database calls, synchronous HTTP calls, File.ReadAllText)
-Fix: Switch to async APIs (ReadAllTextAsync, async database methods, HttpClient.GetAsync).
-
-Cause 3: Thread.Sleep for delays.
-Fix: Use await Task.Delay instead.
-
-Cause 4: Blocking on a lock that is held for a long time (perhaps because the lock holder is doing I/O).
-Fix: Minimize lock scope. Move I/O outside the lock. Use SemaphoreSlim with WaitAsync for async code.
-
-Cause 5: Excessive use of Task.Run for CPU-bound work in request handlers.
-Fix: Each Task.Run consumes a thread pool thread. If every request spawns 4 Task.Run calls, the thread pool is consumed 4x faster. Restructure to use sequential processing or limit parallelism.
-
-Mitigation (temporary):
-Increase the minimum number of thread pool threads:
-    ThreadPool.SetMinThreads(200, 200);
-
-This is a band-aid, not a fix. It reduces the time the thread pool takes to spin up new threads but does not address the underlying blocking.
-
-Prevention:
-- Code review rule: no .Result or .Wait() in request-handling code.
-- Analyzer: use Microsoft.VisualStudio.Threading.Analyzers. It detects sync-over-async patterns as warnings.
-- Load testing: run realistic load tests in staging to detect starvation before production.
-
-What the interviewer is evaluating:
-- Systematic diagnosis approach using specific tools.
-- Understanding of why thread pool starvation occurs.
-- Knowledge of root causes beyond the obvious.
-- Ability to distinguish between mitigation and fix.
-- Awareness of preventive measures.
-
-
-Q24: You are designing a multi-tenant SaaS application where tenants can trigger computationally expensive report generation. How do you prevent one tenant's reports from starving other tenants?
-
-Answer:
-
-This is a resource isolation and fair scheduling problem. Without controls, one tenant submitting 1,000 reports could consume all background processing capacity, leaving other tenants waiting.
-
-Layer 1: Per-tenant queuing with Channels.
-
-Create a dedicated Channel<ReportRequest> per tenant:
-    ConcurrentDictionary<string, Channel<ReportRequest>> _tenantChannels;
-
-Alternatively, use a single prioritized queue with fairness semantics.
-
-Layer 2: Fair scheduling.
-Implement a round-robin consumer that pulls one item from each tenant's queue in rotation:
-
-    var tenantReaders = _tenantChannels.Values
-        .Select(c => c.Reader)
-        .ToList();
-
-    while (!ct.IsCancellationRequested)
-    {
-        foreach (var reader in tenantReaders)
-        {
-            if (reader.TryRead(out var request))
-            {
-                await ProcessReportAsync(request);
-            }
-        }
-    }
-
-This ensures that even if Tenant A has 1,000 pending reports and Tenant B has 1, Tenant B's report is processed within one round.
-
-Layer 3: Per-tenant concurrency limits.
-Use a SemaphoreSlim per tenant to limit how many reports a single tenant can have in-flight:
-
-    ConcurrentDictionary<string, SemaphoreSlim> _tenantThrottles;
-
-    // Max 3 concurrent reports per tenant
-    var throttle = _tenantThrottles.GetOrAdd(tenantId, _ => new SemaphoreSlim(3, 3));
-    await throttle.WaitAsync(ct);
-    try { await GenerateReportAsync(request); }
-    finally { throttle.Release(); }
-
-Layer 4: Global concurrency limit.
-Use a global SemaphoreSlim to limit total CPU-intensive work across all tenants:
-
-    private readonly SemaphoreSlim _globalThrottle = new(10, 10);
-
-The effective concurrency for any tenant is min(tenant limit, available global capacity).
-
-Layer 5: Priority and preemption.
-Assign priority based on tenant tier (premium tenants get higher priority). Implement priority by reading from premium tenant channels first or using a priority queue.
-
-Layer 6: Timeout and cancellation.
-Set a maximum execution time per report. Use CancellationTokenSource with a timeout. If a report exceeds the limit, cancel it and return an error.
-
-Production-grade architecture:
-- Use Hangfire with queues per tenant tier (premium queue, standard queue) and limited worker counts per queue.
-- Or use a message broker (RabbitMQ) with per-tenant queues and consumer prefetch limits.
-- Store report generation status in the database so users can poll for completion.
-- Implement circuit breaker per tenant: if a tenant's reports keep failing, temporarily stop processing their queue.
-
-What the interviewer is evaluating:
-- Multi-layered thinking about resource isolation.
-- Understanding of fairness algorithms.
-- Knowledge of per-entity concurrency limiting.
-- Ability to propose both simple and production-grade solutions.
-- Consideration of timeout and failure handling.
-
-
-================================================================================
-SECTION 5: RAPID FIRE
-================================================================================
-
-
-Q25: What is the difference between Task.Run and Task.Factory.StartNew?
-
-Task.Run is a simplified wrapper over Task.Factory.StartNew with safe defaults. It uses TaskScheduler.Default (thread pool), DenyChildAttach, and unwraps nested tasks. Task.Factory.StartNew allows specifying TaskCreationOptions (LongRunning, AttachedToParent), a custom TaskScheduler, and does NOT unwrap nested tasks by default. In practice, always prefer Task.Run unless you need LongRunning (which creates a dedicated thread, NOT a thread pool thread) or a custom scheduler. A common bug is using Task.Factory.StartNew with an async delegate without calling .Unwrap(), which returns a Task<Task> where the outer Task completes immediately.
-
-
-Q26: What is ConfigureAwait(false) and when should you use it?
-
-ConfigureAwait(false) tells the awaiter not to capture and marshal back to the current SynchronizationContext or TaskScheduler. In library code, use ConfigureAwait(false) on every await to avoid taking a dependency on the caller's context. In ASP.NET Core (which has no SynchronizationContext), it has no functional effect but is still a good practice for library portability. In ASP.NET Framework, WPF, and WinForms, omitting ConfigureAwait(false) in library code can cause deadlocks when the caller uses .Result or .Wait(). Performance impact is minimal but measurable in very high-throughput scenarios because it avoids the overhead of capturing and posting to the context.
-
-
-Q27: What happens when you await a completed Task?
-
-The method continues synchronously without yielding. No context switch, no task scheduling. The state machine checks IsCompleted before scheduling a continuation. This is why ValueTask exists: for hot paths where the result is often available synchronously (like reading from a buffer), ValueTask avoids allocating a Task object entirely.
-
-
-Q28: Can you use CancellationToken with lock?
-
-Not directly. lock does not accept a CancellationToken. Monitor.TryEnter has a timeout but no CancellationToken overload. To support cancellation, use SemaphoreSlim(1,1) with WaitAsync(cancellationToken). This is the idiomatic pattern for cancellable mutual exclusion.
-
-
-Q29: What is a data race versus a race condition?
-
-A data race is a specific, low-level condition where two threads access the same memory location, at least one writes, and there is no synchronization. Data races lead to undefined behavior in some languages (C/C++) and torn reads in .NET. A race condition is a higher-level logic error where the outcome depends on timing. You can have a race condition even without data races (e.g., two threads atomically incrementing a counter where the business logic expected serial execution). You can fix data races (using volatile, Interlocked) and still have race conditions (because the operations are individually safe but their composition is not).
-
-
-Q30: What is the difference between Parallel.For and PLINQ?
-
-Parallel.For parallelizes a loop body across multiple threads. PLINQ (AsParallel) parallelizes LINQ query operators. Parallel.For gives you direct control over the loop body and is better for side-effect-heavy operations. PLINQ is better for data transformation pipelines where you want to parallelize filtering, mapping, and aggregation. PLINQ supports AsOrdered to preserve element order. Parallel.For does not guarantee any execution order. Both use the thread pool. PLINQ uses a partitioning strategy (chunk, range, hash, or striped) depending on the data source. For database-bound operations, neither is appropriate because they block thread pool threads; use async approaches instead.
-
-
-Q31: How does the .NET thread pool decide when to create new threads?
-
-The thread pool has a minimum number of threads (default: number of processors). Requests for threads up to this minimum are served immediately. Beyond the minimum, the thread pool uses a hill-climbing algorithm that adds one thread approximately every 500ms-1000ms while measuring throughput. If throughput improves, it adds more; if not, it removes threads. This slow ramp-up is intentional to prevent thread explosion but is the root cause of thread pool starvation when blocking calls consume all available threads faster than new ones are created. You can increase the minimum via ThreadPool.SetMinThreads, but this is a band-aid.
-
-
-Q32: What is the difference between ManualResetEvent and AutoResetEvent?
-
-ManualResetEvent stays signaled (open) after Set() until someone calls Reset(). All waiting threads are released. AutoResetEvent automatically resets to unsignaled after releasing exactly one waiting thread. Think of ManualResetEvent as a gate (opens for everyone until closed) and AutoResetEvent as a turnstile (lets one person through then closes). Use ManualResetEvent for one-time initialization signals (e.g., signaling that a resource is ready). Use AutoResetEvent for handoff signals (wake one consumer to process one item). In modern .NET, prefer TaskCompletionSource or SemaphoreSlim for most scenarios.
-
-
-Q33: What is TaskCompletionSource and when do you use it?
-
-TaskCompletionSource<T> creates a Task that you manually control. You can set its result (SetResult), fault it (SetException), or cancel it (SetCanceled). It bridges callback-based APIs to Task-based APIs. Use it when wrapping event-based or callback-based legacy code into async/await. Also used internally by Channels and other async primitives. Common mistake: using SetResult instead of TrySetResult in scenarios where multiple threads might try to complete the same TCS, causing an InvalidOperationException.
-
-
-Q34: How do Frozen collections in .NET 8 help with concurrency?
-
-FrozenDictionary<TKey, TValue> and FrozenSet<T> are optimized for read-only access after creation. They spend more time during construction to build a more efficient data structure for lookups. They are inherently thread-safe because they are immutable. Compared to ConcurrentDictionary (which has locking overhead even for reads due to memory barriers) and ImmutableDictionary (which has O(log n) lookups), FrozenDictionary provides O(1) lookups with minimal overhead. Ideal for configuration, routing tables, feature flags, or any data that is loaded once at startup and read thousands of times per second.
-
-
-Q35: What is the difference between Thread.Sleep, Task.Delay, and SpinWait?
-
-Thread.Sleep blocks the current thread for the specified duration. The thread is unavailable for any work. Never use in async code or request handlers. Task.Delay returns a Task that completes after the specified duration without blocking any thread. It uses a timer callback. Use in async code for delays. SpinWait keeps the thread running in a busy loop, consuming CPU. Use only for very short waits (microseconds) when you expect the condition to become true almost immediately. Each has a completely different performance profile and appropriate use case.
-
-
-Q36: How do you safely stop a BackgroundService during application shutdown?
-
-The CancellationToken passed to ExecuteAsync is triggered when the host begins shutting down. You have HostOptions.ShutdownTimeout seconds (default 5) to complete. Best practices: check the token frequently in loops. Use it in all async call chains. For long processing items, check the token between processing steps, not just at the loop boundary. For channel-based consumers, ReadAllAsync accepts the token and terminates the enumeration. For work items that cannot be interrupted, set a longer ShutdownTimeout. Log when shutdown is initiated so you can trace how long cleanup takes. If cleanup exceeds the timeout, the process is forcibly killed, potentially losing in-flight work.
-
-
-Q37: What is the purpose of ChannelWriter.Complete and what happens if you forget it?
-
-ChannelWriter.Complete signals that no more items will be written. ReadAllAsync and WaitToReadAsync will return false/complete once all existing items are consumed. If you forget to call Complete, any consumer using ReadAllAsync will wait forever after consuming the last item because it expects more items might arrive. This causes the BackgroundService to never terminate during shutdown and the application hangs until the shutdown timeout kills it. Always call Complete in a finally block or when the producer is done.
-
-
-Q38: What is lock convoys and how do they differ from lock contention?
-
-Lock contention is when multiple threads compete for a lock. Lock convoy is a specific pathological behavior: when a thread holding a lock is preempted by the OS scheduler, all other threads queue up waiting for the lock. When the lock holder resumes and releases the lock, the next thread takes the lock and may itself be preempted, creating a cascading convoy where threads spend most of their time waiting rather than doing work. Lock convoys cause throughput collapse even though the critical section itself is fast. Mitigation: keep critical sections extremely short, use SpinLock for nanosecond-scale critical sections, or redesign to avoid shared mutable state.
-
-
-Q39: When would you use TaskCreationOptions.LongRunning?
-
-LongRunning tells the task scheduler to create a dedicated thread instead of using the thread pool. Use it for tasks that block for extended periods (reading from a blocking stream, polling with Thread.Sleep, running a message pump). If you used a thread pool thread for these, it would be permanently consumed, contributing to thread pool starvation. Do NOT use LongRunning for async code because the dedicated thread is released at the first await, making the option pointless. Do NOT use it for short-lived CPU-bound work because creating a new thread has overhead (about 1MB stack allocation and kernel object creation).
-
-
-Q40: How do you implement the Dispose pattern correctly with async resources in concurrent code?
-
-The challenge is ensuring that no thread is using the resource while Dispose runs, and that new uses are rejected after Dispose is initiated. Pattern:
-
-1. Use a volatile int or Interlocked flag to indicate disposal:
-    private volatile int _disposed = 0;
-
-2. In every public method, check the flag:
-    if (_disposed == 1) throw new ObjectDisposedException(nameof(MyClass));
-
-3. In DisposeAsync:
-    if (Interlocked.Exchange(ref _disposed, 1) == 1) return; // Already disposed
-    // Wait for in-flight operations to complete (e.g., await a SemaphoreSlim that tracks active operations)
-    // Release resources
-
-The tricky part is the gap between checking _disposed and starting work. Use a combination of the disposed flag and a reference counter (Interlocked.Increment on enter, Decrement on exit, Dispose waits for counter to reach zero). This is the pattern used by ASP.NET Core's internal services like KestrelServer.
-
-
-Q41: You notice that ConcurrentDictionary.GetOrAdd occasionally creates duplicate expensive objects. How do you fix this?
-
-The value factory in GetOrAdd is NOT guaranteed to run only once. Under contention, multiple threads may invoke the factory for the same key, though only one result is stored (others are discarded). If the factory is expensive (creating a database connection, initializing a complex object), this wastes resources.
-
-Fix: Use Lazy<T> as the value:
-    ConcurrentDictionary<string, Lazy<ExpensiveObject>> _cache = new();
-
-    var value = _cache.GetOrAdd(key,
-        k => new Lazy<ExpensiveObject>(() => CreateExpensive(k)));
-    return value.Value;
-
-Only one Lazy<T> instance is stored per key, and Lazy<T> guarantees the factory runs exactly once. The other Lazy instances created by competing threads are discarded (cheap), and their factories never execute.
-
-Alternative: Use the GetOrAdd overload that takes a factoryArgument to avoid closure allocation:
-    _cache.GetOrAdd(key, static (k, arg) =>
-        new Lazy<ExpensiveObject>(() => arg.Create(k)), factory);
-
-
-Q42: Explain what happens if you read and write to a List<T> from multiple threads without synchronization.
-
-List<T> maintains an internal array and a size counter. Without synchronization:
-
-1. Two concurrent Add calls might read the same Count value, both check against Capacity, and both write to the same array index. One item overwrites the other. Count is incremented twice but only one item was stored, leaving a null/default gap.
-
-2. If Add triggers a resize (array doubling), one thread might be writing to the old array while another thread has already replaced it with a new array. The item written to the old array is lost.
-
-3. If one thread is iterating (foreach) while another is modifying, the version check in the enumerator throws InvalidOperationException. But without the version check (using index-based for loop), you can read past the end of the array, get IndexOutOfRangeException, or read default values from uninitialized slots.
-
-4. On ARM processors, without memory barriers, a reading thread might see a stale Count value and miss recently added items.
-
-None of these failures are deterministic. They depend on exact thread scheduling and may only manifest under production load. The fix: use ConcurrentBag<T>, ConcurrentQueue<T>, ImmutableList<T>, or protect with a lock.
+*End of Section 3 — Scenarios & Rapid Fire*
