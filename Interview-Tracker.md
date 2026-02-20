@@ -16,6 +16,8 @@ Use this to track revision progress, confidence levels, and areas needing attent
 | 06 | Docker & AWS ECS | 🟡 In Progress | /10 | | |
 | 07 | AI Foundations | 🟡 In Progress | /10 | | |
 | 08 | AI Production Engineering | 🟡 In Progress | /10 | | |
+| 09 | .NET Core Fundamentals | 🟡 In Progress | /10 | | |
+| 10 | Design Patterns | 🟡 In Progress | /10 | | |
 
 ### Status Legend
 - 🔴 Not Started

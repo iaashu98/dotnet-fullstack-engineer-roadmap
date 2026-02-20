@@ -26,12 +26,13 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | ⭐ 3 | [REST API & GraphQL](./02-REST-API-and-GraphQL/) | Interview Prep | 7 | ASP.NET Core internals, Security, GraphQL, API architecture |
 | ⭐ 4 | [System Design](./04-System-Design/) | Interview Prep | 4 | Architecture patterns, scalability, trade-offs |
 | ⭐ 5 | [Distributed Systems & MassTransit](./01-Distributed-Systems-and-MassTransit/) | Interview + Deep Dive | 8 | Event-driven architecture, RabbitMQ, Sagas, Observability |
-| 6 | [Observability & Monitoring](./05-Observability-Monitoring-Logging/) | Interview Prep | 4 | Structured logging, tracing, metrics, CloudWatch |
-| 7 | [Docker & AWS ECS](./06-Docker-and-AWS-ECS/) | Hands-on Guide | 4 | Containerization, Compose, Fargate, deployment pipelines |
-| 8 | [AI Foundations](./07-AI-Foundations/) | Conceptual Guide | 4 | LLMs, embeddings, RAG architecture, Semantic Kernel |
-| 9 | [AI Production Engineering](./08-AI-Production-Engineering/) | Implementation Guide | 5 | Production RAG in .NET 8, pgvector, resilience, ECS deployment |
+| ⭐ 6 | [Design Patterns](./10-Design-Patterns/) | Interview + Deep Dive | 13 | Strategy, Factory, Singleton, Decorator, Adapter, Builder, Observer, Facade, Chain of Responsibility, Specification, Repository, Command, Proxy |
+| 7 | [Observability & Monitoring](./05-Observability-Monitoring-Logging/) | Interview Prep | 4 | Structured logging, tracing, metrics, CloudWatch |
+| 8 | [Docker & AWS ECS](./06-Docker-and-AWS-ECS/) | Hands-on Guide | 4 | Containerization, Compose, Fargate, deployment pipelines |
+| 9 | [AI Foundations](./07-AI-Foundations/) | Conceptual Guide | 4 | LLMs, embeddings, RAG architecture, Semantic Kernel |
+| 10 | [AI Production Engineering](./08-AI-Production-Engineering/) | Implementation Guide | 5 | Production RAG in .NET 8, pgvector, resilience, ECS deployment |
 
-**Total: 47 files across 9 domains**
+**Total: 60 files across 10 domains**
 
 ---
 
@@ -44,14 +45,15 @@ Go domain by domain, in priority order. Each builds on the previous:
 3. **REST API & GraphQL** → how services communicate
 4. **System Design** → how to architect the whole system
 5. **Distributed Systems** → event-driven, messaging, Sagas
-6. **Observability** → how to operate it in production
-7. **Docker & ECS** → how to ship it
-8. **AI Foundations** → new paradigm, mental models
-9. **AI Production Engineering** → build the real thing
+6. **Design Patterns** → battle-tested solutions for robust backend code
+7. **Observability** → how to operate it in production
+8. **Docker & ECS** → how to ship it
+9. **AI Foundations** → new paradigm, mental models
+10. **AI Production Engineering** → build the real thing
 
 ### Revision Pass (Before Interviews)
 - Start with the `Scenarios-and-Rapid-Fire` files in each domain
-- Use the [Interview Tracker](./00-Interview-Tracker.md) to log confidence levels
+- Use the [Interview Tracker](./Interview-Tracker.md) to log confidence levels
 - Focus on domains where confidence is below 7/10
 
 ### Deep Dive Pass (Weak Areas)
@@ -65,7 +67,7 @@ Go domain by domain, in priority order. Each builds on the previous:
 | Week | Focus | Domains |
 |------|-------|---------|
 | **Week 1** | Language & Runtime | .NET Core Fundamentals + Concurrency |
-| **Week 2** | API & Architecture | REST API & GraphQL + System Design |
+| **Week 2** | API & Architecture | REST API & GraphQL + System Design + Design Patterns |
 | **Week 3** | Distributed + Ops | Distributed Systems + Observability + Docker & ECS |
 | **Week 4** | AI & Polish | AI Foundations + AI Production + Full rapid-fire sweep |
 
@@ -84,9 +86,11 @@ Go domain by domain, in priority order. Each builds on the previous:
 
 ---
 
-## 📊 Progress
+## 📊 Progress & Toolkit
 
-Track your revision progress in [00-Interview-Tracker.md](./00-Interview-Tracker.md).
+Track your revision progress in the [Interview Tracker](./Interview-Tracker.md).
+
+Review tactical guidelines, "Safe-Code" checklists, and architectural cheat sheets in the [Senior Dotnet Toolkit](./Senior-Dotnet-Toolkit.md).
 
 ---
 
