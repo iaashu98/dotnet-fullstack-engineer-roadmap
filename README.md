@@ -32,8 +32,9 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | 9 | [Docker & AWS ECS](./06-Docker-and-AWS-ECS/) | Hands-on Guide | 4 | Containerization, Compose, Fargate, deployment pipelines |
 | 10 | [AI Foundations](./07-AI-Foundations/) | Conceptual Guide | 4 | LLMs, embeddings, RAG architecture, Semantic Kernel |
 | 11 | [AI Production Engineering](./08-AI-Production-Engineering/) | Implementation Guide | 5 | Production RAG in .NET 8, pgvector, resilience, ECS deployment |
+| 12 | [RAG Handbook](./12-RAG-Handbook/) | Deep Dive Handbook | 10 | Complete RAG mentorship: chunking, embeddings, pgvector, manual pipeline, interview prep |
 
-**Total: 66 files across 11 domains**
+**Total: 77 files across 12 domains**
 
 ---
 
