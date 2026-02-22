@@ -21,17 +21,17 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 
 | Priority | Domain | Type | Files | Focus |
 |----------|--------|------|-------|-------|
-| ⭐ 1 | [.NET Core Fundamentals](./09-DotNet-Core-Fundamentals/) | Interview Prep | 8 | C#, .NET runtime, ASP.NET Core, EF Core, Dapper, LINQ, Logging |
-| ⭐ 2 | [Classes & Object Design](./11-Classes-and-Object-Design/) | Senior Playbook | 6 | Class types, access modifiers, polymorphism, OOP, SOLID, DI lifecycle, patterns |
+| ⭐ 1 | [.NET Core Fundamentals](./01-DotNet-Core-Fundamentals/) | Interview Prep | 8 | C#, .NET runtime, ASP.NET Core, EF Core, Dapper, LINQ, Logging |
+| ⭐ 2 | [Classes & Object Design](./02-Classes-and-Object-Design/) | Senior Playbook | 6 | Class types, access modifiers, polymorphism, OOP, SOLID, DI lifecycle, patterns |
 | ⭐ 3 | [Concurrency & Multithreading](./03-Concurrency-and-Multithreading/) | Interview Prep | 3 | async/await, threading, parallel programming, deadlocks |
-| ⭐ 4 | [REST API & GraphQL](./02-REST-API-and-GraphQL/) | Interview Prep | 7 | ASP.NET Core internals, Security, GraphQL, API architecture |
-| ⭐ 5 | [System Design](./04-System-Design/) | Interview Prep | 4 | Architecture patterns, scalability, trade-offs |
-| ⭐ 6 | [Distributed Systems & MassTransit](./01-Distributed-Systems-and-MassTransit/) | Interview + Deep Dive | 8 | Event-driven architecture, RabbitMQ, Sagas, Observability |
-| ⭐ 7 | [Design Patterns](./10-Design-Patterns/) | Interview + Deep Dive | 15 | Priority order → Strategy › Factory › Repository › Unit of Work › Decorator › Proxy › Observer › Command › Chain of Responsibility › Specification › Builder › Singleton › Adapter › Facade › Outbox |
-| 8 | [Observability & Monitoring](./05-Observability-Monitoring-Logging/) | Interview Prep | 4 | Structured logging, tracing, metrics, CloudWatch |
-| 9 | [Docker & AWS ECS](./06-Docker-and-AWS-ECS/) | Hands-on Guide | 4 | Containerization, Compose, Fargate, deployment pipelines |
-| 10 | [AI Foundations](./07-AI-Foundations/) | Conceptual Guide | 4 | LLMs, embeddings, RAG architecture, Semantic Kernel |
-| 11 | [AI Production Engineering](./08-AI-Production-Engineering/) | Implementation Guide | 5 | Production RAG in .NET 8, pgvector, resilience, ECS deployment |
+| ⭐ 4 | [REST API & GraphQL](./04-REST-API-and-GraphQL/) | Interview Prep | 7 | ASP.NET Core internals, Security, GraphQL, API architecture |
+| ⭐ 5 | [System Design](./05-System-Design/) | Interview Prep | 4 | Architecture patterns, scalability, trade-offs |
+| ⭐ 6 | [Distributed Systems & MassTransit](./06-Distributed-Systems-and-MassTransit/) | Interview + Deep Dive | 8 | Event-driven architecture, RabbitMQ, Sagas, Observability |
+| ⭐ 7 | [Design Patterns](./07-Design-Patterns/) | Interview + Deep Dive | 15 | Priority order → Strategy › Factory › Repository › Unit of Work › Decorator › Proxy › Observer › Command › Chain of Responsibility › Specification › Builder › Singleton › Adapter › Facade › Outbox |
+| 8 | [Observability & Monitoring](./08-Observability-Monitoring-Logging/) | Interview Prep | 4 | Structured logging, tracing, metrics, CloudWatch |
+| 9 | [Docker & AWS ECS](./09-Docker-and-AWS-ECS/) | Hands-on Guide | 4 | Containerization, Compose, Fargate, deployment pipelines |
+| 10 | [AI Foundations](./10-AI-Foundations/) | Conceptual Guide | 4 | LLMs, embeddings, RAG architecture, Semantic Kernel |
+| 11 | [AI Production Engineering](./11-AI-Production-Engineering/) | Implementation Guide | 5 | Production RAG in .NET 8, pgvector, resilience, ECS deployment |
 | 12 | [RAG Handbook](./12-RAG-Handbook/) | Deep Dive Handbook | 10 | Complete RAG mentorship: chunking, embeddings, pgvector, manual pipeline, interview prep |
 
 **Total: 77 files across 12 domains**
