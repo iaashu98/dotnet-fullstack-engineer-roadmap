@@ -54,6 +54,8 @@ Go domain by domain, in priority order. Each builds on the previous:
 9. **Docker & ECS** → how to ship it
 10. **AI Foundations** → new paradigm, mental models
 11. **AI Production Engineering** → build the real thing
+12. **RAG Handbook** → complete RAG mentorship from chunking to production
+13. **React Interview Handbook** → frontend round prep — hooks, rendering, state management, debugging
 
 ### Revision Pass (Before Interviews)
 - Start with the `Scenarios-and-Rapid-Fire` files in each domain
@@ -73,7 +75,8 @@ Go domain by domain, in priority order. Each builds on the previous:
 | **Week 1** | Language & Object Design | .NET Core Fundamentals + **Classes & Object Design** + Concurrency |
 | **Week 2** | API & Architecture | REST API & GraphQL + System Design + Design Patterns |
 | **Week 3** | Distributed + Ops | Distributed Systems + Observability + Docker & ECS |
-| **Week 4** | AI & Polish | AI Foundations + AI Production + Full rapid-fire sweep |
+| **Week 4** | AI & Polish | AI Foundations + AI Production + RAG Handbook + Full rapid-fire sweep |
+| **Ongoing** | Frontend Prep | React Interview Handbook (standalone — work through before frontend rounds) |
 
 ---
 
@@ -82,6 +85,7 @@ Go domain by domain, in priority order. Each builds on the previous:
 | Category | Technologies |
 |----------|-------------|
 | **Runtime** | .NET 8, ASP.NET Core, C# |
+| **Frontend** | React, Redux (Toolkit), Axios, Hooks |
 | **Messaging** | MassTransit, RabbitMQ |
 | **Data** | PostgreSQL, pgvector |
 | **Containers** | Docker, Docker Compose |
