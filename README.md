@@ -33,8 +33,9 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | 10 | [AI Foundations](./10-AI-Foundations/) | Conceptual Guide | 4 | LLMs, embeddings, RAG architecture, Semantic Kernel |
 | 11 | [AI Production Engineering](./11-AI-Production-Engineering/) | Implementation Guide | 5 | Production RAG in .NET 8, pgvector, resilience, ECS deployment |
 | 12 | [RAG Handbook](./12-RAG-Handbook/) | Deep Dive Handbook | 10 | Complete RAG mentorship: chunking, embeddings, pgvector, manual pipeline, interview prep |
+| 13 | [React Interview Handbook](./13-React-Interview-Handbook/) | Interview Handbook | 11 | Mental model, rendering, hooks, state management, API handling, performance, forms, debugging, interview traps, rapid-fire |
 
-**Total: 77 files across 12 domains**
+**Total: 88 files across 13 domains**
 
 ---
 
