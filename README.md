@@ -46,32 +46,32 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 ### First Pass (Learning)
 Go through the roadmap group by group. Each phase builds upon the previous:
 
-**Group 1: Code Foundation (.NET & C#)**
-1.1 **.NET Core Fundamentals** → C#, runtime, EF Core, Dapper — your foundation
-1.2 **Classes & Object Design** → how to design classes like a senior architect
-1.3 **Design Patterns** → battle-tested solutions for robust backend code (requires deep OOP knowledge)
-1.4 **Concurrency** → async/await, threading — what happens inside each service
+**Group 1: Code Foundation (.NET & C#)**\
+&emsp; 1.1 **.NET Core Fundamentals** → C#, runtime, EF Core, Dapper — your foundation\
+&emsp;  1.2 **Classes & Object Design** → how to design classes like a senior architect\
+&emsp;  1.3 **Design Patterns** → battle-tested solutions for robust backend code (requires deep OOP knowledge)\
+&emsp;  1.4 **Concurrency** → async/await, threading — what happens inside each service
 
-**Group 2: Web API Development**
-2.1 **REST API & GraphQL** → how services communicate externally
-2.2 **ASP.NET Core Controllers** → deep dive into controller design, routing, validation, DI
-2.3 **Middleware & Filters** → request pipeline architecture, filter pipeline, system cross-cutting
+**Group 2: Web API Development**\
+&emsp;  2.1 **REST API & GraphQL** → how services communicate externally\
+&emsp;  2.2 **ASP.NET Core Controllers** → deep dive into controller design, routing, validation, DI\
+&emsp;  2.3 **Middleware & Filters** → request pipeline architecture, filter pipeline, system cross-cutting
 
-**Group 3: System Architecture**
-3.1 **System Design** → how to architect the whole system
-3.2 **Distributed Systems** → event-driven, messaging, Sagas, MassTransit
+**Group 3: System Architecture**\
+&emsp;  3.1 **System Design** → how to architect the whole system\
+&emsp;  3.2 **Distributed Systems** → event-driven, messaging, Sagas, MassTransit
 
-**Group 4: Operations & Infrastructure**
-4.1 **Observability** → how to operate and monitor it in production
-4.2 **Docker & ECS** → how to containerize and ship it to AWS
+**Group 4: Operations & Infrastructure**\
+&emsp;  4.1 **Observability** → how to operate and monitor it in production\
+&emsp;  4.2 **Docker & ECS** → how to containerize and ship it to AWS
 
-**Group 5: Applied AI Engineering**
-5.1 **AI Foundations** → new paradigm, mental models, Semantic Kernel
-5.2 **RAG Handbook** → complete RAG mentorship from chunking to retrieval
-5.3 **AI Production Engineering** → build the real thing, deploy to production
+**Group 5: Applied AI Engineering**\
+&emsp;  5.1 **AI Foundations** → new paradigm, mental models, Semantic Kernel\
+&emsp;  5.2 **RAG Handbook** → complete RAG mentorship from chunking to retrieval\
+&emsp;  5.3 **AI Production Engineering** → build the real thing, deploy to production
 
-**Group 6: Frontend**
-6.1 **React Interview Handbook** → frontend round prep — hooks, rendering, state management
+**Group 6: Frontend**\
+&emsp;  6.1 **React Interview Handbook** → frontend round prep — hooks, rendering, state management
 
 ### Revision Pass (Before Interviews)
 - Start with the `Scenarios-and-Rapid-Fire` files in each domain
