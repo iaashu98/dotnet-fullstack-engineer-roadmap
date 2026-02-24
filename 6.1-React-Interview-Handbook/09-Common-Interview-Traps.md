@@ -287,4 +287,4 @@ Performance:
 
 ---
 
-*Previous: [← Part 8 — Debugging & Real-World Problems](./08-Debugging-and-Real-World-Problems.md)* | *Next: [Part 10 — Rapid Fire Questions →](./10-Rapid-Fire-Questions.md)*
+*Previous: [← Part 8 — Debugging & Real-World Problems](./Debugging-and-Real-World-Problems.md)* | *Next: [Part 10 — Rapid Fire Questions →](./Rapid-Fire-Questions.md)*

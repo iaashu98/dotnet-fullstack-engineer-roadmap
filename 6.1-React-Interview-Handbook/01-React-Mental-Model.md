@@ -353,4 +353,4 @@ const Tooltip = ({ targetRef }) => {
 
 ---
 
-*Next: [Part 2 — Rendering & Reconciliation →](./02-Rendering-and-Reconciliation.md)*
+*Next: [Part 2 — Rendering & Reconciliation →](./Rendering-and-Reconciliation.md)*

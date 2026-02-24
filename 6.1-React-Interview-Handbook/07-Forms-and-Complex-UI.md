@@ -432,4 +432,4 @@ src/
 
 ---
 
-*Previous: [← Part 6 — Performance & Optimization](./06-Performance-and-Optimization.md)* | *Next: [Part 8 — Debugging & Real-World Problems →](./08-Debugging-and-Real-World-Problems.md)*
+*Previous: [← Part 6 — Performance & Optimization](./Performance-and-Optimization.md)* | *Next: [Part 8 — Debugging & Real-World Problems →](./Debugging-and-Real-World-Problems.md)*

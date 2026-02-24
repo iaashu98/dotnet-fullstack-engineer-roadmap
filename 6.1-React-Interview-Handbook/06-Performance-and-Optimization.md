@@ -474,4 +474,4 @@ const Dashboard = () => {
 
 ---
 
-*Previous: [← Part 5 — API Handling & Async Flows](./05-API-Handling-and-Async-Flows.md)* | *Next: [Part 7 — Forms & Complex UI →](./07-Forms-and-Complex-UI.md)*
+*Previous: [← Part 5 — API Handling & Async Flows](./API-Handling-and-Async-Flows.md)* | *Next: [Part 7 — Forms & Complex UI →](./Forms-and-Complex-UI.md)*

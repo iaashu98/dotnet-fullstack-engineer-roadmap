@@ -564,4 +564,4 @@ const TodoList = () => {
 
 ---
 
-*Previous: [← Part 4 — State Management Architecture](./04-State-Management-Architecture.md)* | *Next: [Part 6 — Performance & Optimization →](./06-Performance-and-Optimization.md)*
+*Previous: [← Part 4 — State Management Architecture](./State-Management-Architecture.md)* | *Next: [Part 6 — Performance & Optimization →](./Performance-and-Optimization.md)*

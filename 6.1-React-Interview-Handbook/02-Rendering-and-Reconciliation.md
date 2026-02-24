@@ -385,4 +385,4 @@ const Layout = ({ sidebar, content, header }) => {
 
 ---
 
-*Previous: [← Part 1 — React Mental Model](./01-React-Mental-Model.md)* | *Next: [Part 3 — Hooks in Production →](./03-Hooks-in-Production.md)*
+*Previous: [← Part 1 — React Mental Model](./React-Mental-Model.md)* | *Next: [Part 3 — Hooks in Production →](./Hooks-in-Production.md)*

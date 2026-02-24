@@ -186,4 +186,4 @@
 
 ---
 
-*Previous: [← Part 9 — Common Interview Traps](./09-Common-Interview-Traps.md)* | *[Back to README →](./README.md)*
+*Previous: [← Part 9 — Common Interview Traps](./Common-Interview-Traps.md)* | *[Back to README →](./README.md)*

@@ -671,4 +671,4 @@ console.log(messagesRef.current.length); // Always current
 
 ---
 
-*Previous: [← Part 2 — Rendering & Reconciliation](./02-Rendering-and-Reconciliation.md)* | *Next: [Part 4 — State Management Architecture →](./04-State-Management-Architecture.md)*
+*Previous: [← Part 2 — Rendering & Reconciliation](./Rendering-and-Reconciliation.md)* | *Next: [Part 4 — State Management Architecture →](./State-Management-Architecture.md)*

@@ -418,4 +418,4 @@ useEffect(() => {
 
 ---
 
-*Previous: [← Part 7 — Forms & Complex UI](./07-Forms-and-Complex-UI.md)* | *Next: [Part 9 — Common Interview Traps →](./09-Common-Interview-Traps.md)*
+*Previous: [← Part 7 — Forms & Complex UI](./Forms-and-Complex-UI.md)* | *Next: [Part 9 — Common Interview Traps →](./Common-Interview-Traps.md)*
