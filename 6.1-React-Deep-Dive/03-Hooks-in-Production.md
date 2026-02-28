@@ -1,4 +1,4 @@
-# React Interview Handbook — Part 3
+# React Deep Dive — Part 3
 
 # 3. Hooks in Production
 

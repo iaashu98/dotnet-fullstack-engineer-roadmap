@@ -1,4 +1,4 @@
-# React Interview Handbook — Part 7
+# React Deep Dive — Part 7
 
 # 7. Forms & Complex UI
 

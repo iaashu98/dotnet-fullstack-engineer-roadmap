@@ -1,4 +1,4 @@
-# React Interview Handbook — Part 4
+# React Deep Dive — Part 4
 
 # 4. State Management Architecture
 

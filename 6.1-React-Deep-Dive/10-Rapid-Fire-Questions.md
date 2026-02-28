@@ -1,4 +1,4 @@
-# React Interview Handbook — Part 10
+# React Deep Dive — Part 10
 
 # 10. Rapid Fire Questions (with Strong Answers)
 

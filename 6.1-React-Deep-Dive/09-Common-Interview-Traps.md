@@ -1,4 +1,4 @@
-# React Interview Handbook — Part 9
+# React Deep Dive — Part 9
 
 # 9. Common Interview Traps
 

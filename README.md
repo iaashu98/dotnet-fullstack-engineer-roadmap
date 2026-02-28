@@ -35,7 +35,7 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | **5. Applied AI Engineering**| 5.1 | [AI Foundations](./5.1-AI-Foundations/) | Conceptual Guide | 4 | LLMs, embeddings, RAG architecture, Semantic Kernel |
 | | 5.2 | [RAG Handbook](./5.2-RAG-Handbook/) | Deep Dive Handbook | 10 | Complete RAG mentorship: chunking, embeddings, pgvector, manual pipeline, interview prep |
 | | 5.3 | [AI Production Engineering](./5.3-AI-Production-Engineering/) | Implementation Guide | 5 | Production RAG in .NET 8, pgvector, resilience, ECS deployment |
-| **6. Frontend** | 6.1 | [React Interview Handbook](./6.1-React-Interview-Handbook/) | Interview Handbook | 11 | Mental model, rendering, hooks, state management, API handling, forms, debugging |
+| **6. Frontend** | 6.1 | [React Deep Dive](./6.1-React-Deep-Dive/) | Comprehensive Guide | 11 | Mental model, rendering, hooks, state management, API handling, forms, debugging |
 | **7. Interview Handbooks** | 7.1 | [C# Interview Handbook](./7.1-CSharp-Interview-Handbook/) | Rapid-Fire Handbook | 9 | 73 Q&A: language fundamentals, OOP, CLR/memory, async, LINQ, exceptions, perf, real-world scenarios |
 | | 7.2 | [React Interview Handbook](./7.2-React-Interview-Handbook/) | Rapid-Fire Handbook | 9 | 72 Q&A: fundamentals, hooks, rendering, routing, forms/API, TypeScript, advanced, real-world scenarios |
 | | 7.3 | [.NET Core Interview Handbook](./7.3-DotNet-Core-Interview-Handbook/) | Rapid-Fire Handbook | 10 | 72 Q&A: ASP.NET Core, request pipeline, DI, EF Core, microservices, security, performance, production debugging |
@@ -75,7 +75,7 @@ Go through the roadmap group by group. Each phase builds upon the previous:
 &emsp;  5.3 **AI Production Engineering** → build the real thing, deploy to production
 
 **Group 6: Frontend**\
-&emsp;  6.1 **React Interview Handbook** → frontend round prep — hooks, rendering, state management
+&emsp;  6.1 **React Deep Dive** → frontend foundation — mental models, rendering, hooks, state architecture
 
 **Group 7: Interview Handbooks**\
 &emsp;  7.1 **C# Interview Handbook** → 73 rapid-fire Q&A covering language, CLR, async, LINQ, patterns, performance\

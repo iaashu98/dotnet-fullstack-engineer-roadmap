@@ -1,4 +1,4 @@
-# React Interview Handbook — Part 1
+# React Deep Dive — Part 1
 
 # 1. React Mental Model
 

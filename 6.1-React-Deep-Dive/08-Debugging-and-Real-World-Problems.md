@@ -1,4 +1,4 @@
-# React Interview Handbook — Part 8
+# React Deep Dive — Part 8
 
 # 8. Debugging & Real-World Problems
 

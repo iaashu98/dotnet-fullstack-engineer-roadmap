@@ -1,4 +1,4 @@
-# React Interview Handbook — Part 6
+# React Deep Dive — Part 6
 
 # 6. Performance & Optimization
 

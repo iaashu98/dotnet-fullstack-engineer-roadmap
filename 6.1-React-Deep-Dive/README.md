@@ -1,6 +1,6 @@
-# React Interview Handbook
+# React Deep Dive
 
-A comprehensive React interview preparation handbook for a **3 YOE full-stack engineer** targeting frontend rounds. Covers functional components only — no class components, no bookish definitions, no shallow summaries.
+A comprehensive React foundation and mastery guide for a **3 YOE full-stack engineer** targeting frontend mastery. Covers functional components only — no class components, no bookish definitions, no shallow summaries.
 
 ## What This Handbook Covers
 

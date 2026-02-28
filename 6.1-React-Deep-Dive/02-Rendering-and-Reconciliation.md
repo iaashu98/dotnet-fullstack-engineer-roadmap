@@ -1,4 +1,4 @@
-# React Interview Handbook — Part 2
+# React Deep Dive — Part 2
 
 # 2. Rendering & Reconciliation
 
