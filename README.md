@@ -37,8 +37,9 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | | 5.3 | [AI Production Engineering](./5.3-AI-Production-Engineering/) | Implementation Guide | 5 | Production RAG in .NET 8, pgvector, resilience, ECS deployment |
 | **6. Frontend** | 6.1 | [React Interview Handbook](./6.1-React-Interview-Handbook/) | Interview Handbook | 11 | Mental model, rendering, hooks, state management, API handling, forms, debugging |
 | **7. Interview Handbooks** | 7.1 | [C# Interview Handbook](./7.1-CSharp-Interview-Handbook/) | Rapid-Fire Handbook | 9 | 73 Q&A: language fundamentals, OOP, CLR/memory, async, LINQ, exceptions, perf, real-world scenarios |
+| | 7.2 | [React Interview Handbook](./7.2-React-Interview-Handbook/) | Rapid-Fire Handbook | 9 | 72 Q&A: fundamentals, hooks, rendering, routing, forms/API, TypeScript, advanced, real-world scenarios |
 
-**Total: 104 files across 16 domains in 7 groups**
+**Total: 113 files across 17 domains in 7 groups**
 
 ---
 
@@ -75,7 +76,8 @@ Go through the roadmap group by group. Each phase builds upon the previous:
 &emsp;  6.1 **React Interview Handbook** → frontend round prep — hooks, rendering, state management
 
 **Group 7: Interview Handbooks**\
-&emsp;  7.1 **C# Interview Handbook** → 73 rapid-fire Q&A covering language, CLR, async, LINQ, patterns, performance
+&emsp;  7.1 **C# Interview Handbook** → 73 rapid-fire Q&A covering language, CLR, async, LINQ, patterns, performance\
+&emsp;  7.2 **React Interview Handbook** → 72 rapid-fire Q&A for fullstack engineers — hooks, rendering, TypeScript, real-world scenarios
 
 ### Revision Pass (Before Interviews)
 - Start with the `Scenarios-and-Rapid-Fire` files in each domain
