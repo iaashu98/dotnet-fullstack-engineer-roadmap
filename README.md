@@ -41,8 +41,9 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | | 7.3 | [.NET Core Interview Handbook](./7.3-DotNet-Core-Interview-Handbook/) | Rapid-Fire Handbook | 10 | 72 Q&A: ASP.NET Core, request pipeline, DI, EF Core, microservices, security, performance, production debugging |
 | | 7.4 | [System Design Interview Simulation](./7.4-System-Design-Interview-Simulation/) | Interview Simulation | 7 | Full mock interview: HLD, C# LLD, cross-questioning, failure scenarios, performance optimization, tradeoffs |
 | | 7.5 | [Angular Interview Handbook](./7.5-Angular-Interview-Handbook/) | Rapid-Fire Handbook | 10 | 70 Q&A: standalone, signals, change detection, routing, forms, RxJS, performance, real-world scenarios |
+| | 7.6 | [SOLID Principles Handbook](./7.6-SOLID-Principles-Handbook/) | Deep Dive Handbook | 5 | OCP & LSP deep dive, decision framework, real-world .NET scenarios, SOLID flowchart |
 
-**Total: 140 files across 20 domains in 7 groups**
+**Total: 145 files across 21 domains in 7 groups**
 
 ---
 
@@ -83,7 +84,8 @@ Go through the roadmap group by group. Each phase builds upon the previous:
 &emsp;  7.2 **React Interview Handbook** → 72 rapid-fire Q&A for fullstack engineers — hooks, rendering, TypeScript, real-world scenarios\
 &emsp;  7.3 **.NET Core Interview Handbook** → 72 rapid-fire Q&A for senior backend engineers — ASP.NET Core, EF Core, DI, microservices, production debugging\
 &emsp;  7.4 **System Design Interview Simulation** → full mock interview: HLD → LLD → C# internals → failure cases → performance → tradeoffs\
-&emsp;  7.5 **Angular Interview Handbook** → 70 rapid-fire Q&A — standalone, signals, RxJS, change detection, real-world scenarios
+&emsp;  7.5 **Angular Interview Handbook** → 70 rapid-fire Q&A — standalone, signals, RxJS, change detection, real-world scenarios\
+&emsp;  7.6 **SOLID Principles Handbook** → OCP & LSP deep dive with decision framework and real-world .NET scenarios
 
 ### Revision Pass (Before Interviews)
 - Start with the `Scenarios-and-Rapid-Fire` files in each domain
