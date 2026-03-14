@@ -8,15 +8,15 @@ A comprehensive, deep-dive handbook for .NET backend engineers mastering the **L
 
 | # | Part | Focus | Type |
 |---|------|-------|------|
-| 1 | [Mental Model](./Part-1_Mental-Model.md) | Observability vs monitoring, three pillars, LGTM overview, OpenTelemetry's role | Mental Models |
-| 2 | [Grafana Deep Dive](./Part-2_Grafana-Deep-Dive.md) | Architecture, dashboards, panels, alerting, provisioning, cross-signal correlation | Deep Dive |
-| 3 | [Loki Deep Dive](./Part-3_Loki-Deep-Dive.md) | Label-based indexing, LogQL, cardinality, .NET integration paths | Deep Dive |
-| 4 | [Tempo Deep Dive](./Part-4_Tempo-Deep-Dive.md) | Distributed tracing, TraceQL, context propagation, sampling strategies | Deep Dive |
-| 5 | [Prometheus Deep Dive](./Part-5_Prometheus-Deep-Dive.md) | TSDB, pull model, metric types, PromQL, recording rules, exemplars | Deep Dive |
-| 6 | [OpenTelemetry Deep Dive](./Part-6_OpenTelemetry-Deep-Dive.md) | SDK, Collector pipeline, semantic conventions, .NET configuration | Deep Dive |
-| 7 | [Architecture View](./Part-7_Architecture-View.md) | End-to-end architecture, request flow, push vs pull, storage models | Architecture |
-| 8 | [Running LGTM Locally](./Part-8_Running-LGTM-Locally.md) | Docker Compose setup, configs for all components, verification | Hands-on |
-| 9 | [.NET Integration](./Part-9_DotNet-Integration.md) | OTel in .NET 8, custom logs/metrics/traces, Grafana correlation | Hands-on |
+| 1 | [Mental Model](./Part-01_Mental-Model.md) | Observability vs monitoring, three pillars, LGTM overview, OpenTelemetry's role | Mental Models |
+| 2 | [Grafana Deep Dive](./Part-02_Grafana-Deep-Dive.md) | Architecture, dashboards, panels, alerting, provisioning, cross-signal correlation | Deep Dive |
+| 3 | [Loki Deep Dive](./Part-03_Loki-Deep-Dive.md) | Label-based indexing, LogQL, cardinality, .NET integration paths | Deep Dive |
+| 4 | [Tempo Deep Dive](./Part-04_Tempo-Deep-Dive.md) | Distributed tracing, TraceQL, context propagation, sampling strategies | Deep Dive |
+| 5 | [Prometheus Deep Dive](./Part-05_Prometheus-Deep-Dive.md) | TSDB, pull model, metric types, PromQL, recording rules, exemplars | Deep Dive |
+| 6 | [OpenTelemetry Deep Dive](./Part-06_OpenTelemetry-Deep-Dive.md) | SDK, Collector pipeline, semantic conventions, .NET configuration | Deep Dive |
+| 7 | [Architecture View](./Part-07_Architecture-View.md) | End-to-end architecture, request flow, push vs pull, storage models | Architecture |
+| 8 | [Running LGTM Locally](./Part-08_Running-LGTM-Locally.md) | Docker Compose setup, configs for all components, verification | Hands-on |
+| 9 | [.NET Integration](./Part-09_DotNet-Integration.md) | OTel in .NET 8, custom logs/metrics/traces, Grafana correlation | Hands-on |
 | 10 | [Real Microservice Example](./Part-10_Real-Microservice-Example.md) | API + Worker + DB, cross-service tracing, correlated telemetry | Hands-on |
 | 11 | [Production Setup](./Part-11_Production-Setup.md) | Kubernetes, Helm, scaling, HA, dashboards, SLO-based alerting | Architecture |
 | 12 | [Capstone Project](./Part-12_Capstone-Project.md) | E-commerce platform, chaos engineering, failure simulation, debugging | Project |
