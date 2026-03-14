@@ -32,6 +32,7 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | | 3.2 | [Distributed Systems & MassTransit](./3.2-Distributed-Systems-and-MassTransit/) | Interview + Deep Dive | 8 | Event-driven architecture, RabbitMQ, Sagas, Observability |
 | **4. Ops & Infrastructure** | 4.1 | [Observability & Monitoring](./4.1-Observability-Monitoring-Logging/) | Interview Prep | 4 | Structured logging, tracing, metrics, CloudWatch |
 | | 4.2 | [Docker & AWS ECS](./4.2-Docker-and-AWS-ECS/) | Hands-on Guide | 4 | Containerization, Compose, Fargate, deployment pipelines |
+| | 4.3 | [LGTM Stack Handbook](./4.3-LGTM-Stack-Handbook/) | Deep Dive Handbook | 13 | Loki, Grafana, Tempo, Prometheus, OpenTelemetry, .NET integration, production setup, capstone |
 | **5. Applied AI Engineering**| 5.1 | [AI Foundations](./5.1-AI-Foundations/) | Conceptual Guide | 4 | LLMs, embeddings, RAG architecture, Semantic Kernel |
 | | 5.2 | [RAG Handbook](./5.2-RAG-Handbook/) | Deep Dive Handbook | 10 | Complete RAG mentorship: chunking, embeddings, pgvector, manual pipeline, interview prep |
 | | 5.3 | [AI Production Engineering](./5.3-AI-Production-Engineering/) | Implementation Guide | 5 | Production RAG in .NET 8, pgvector, resilience, ECS deployment |
@@ -43,7 +44,7 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | | 7.5 | [Angular Interview Handbook](./7.5-Angular-Interview-Handbook/) | Rapid-Fire Handbook | 10 | 70 Q&A: standalone, signals, change detection, routing, forms, RxJS, performance, real-world scenarios |
 | | 7.6 | [SOLID Principles Handbook](./7.6-SOLID-Principles-Handbook/) | Deep Dive Handbook | 5 | OCP & LSP deep dive, decision framework, real-world .NET scenarios, SOLID flowchart |
 
-**Total: 145 files across 21 domains in 7 groups**
+**Total: 159 files across 22 domains in 7 groups**
 
 ---
 
@@ -69,7 +70,8 @@ Go through the roadmap group by group. Each phase builds upon the previous:
 
 **Group 4: Operations & Infrastructure**\
 &emsp;  4.1 **Observability** → how to operate and monitor it in production\
-&emsp;  4.2 **Docker & ECS** → how to containerize and ship it to AWS
+&emsp;  4.2 **Docker & ECS** → how to containerize and ship it to AWS\
+&emsp;  4.3 **LGTM Stack Handbook** → complete LGTM mentorship: Loki, Grafana, Tempo, Prometheus, OpenTelemetry, .NET integration
 
 **Group 5: Applied AI Engineering**\
 &emsp;  5.1 **AI Foundations** → new paradigm, mental models, Semantic Kernel\
