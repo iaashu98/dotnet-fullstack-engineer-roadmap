@@ -43,8 +43,9 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | | 7.4 | [System Design Interview Simulation](./7.4-System-Design-Interview-Simulation/) | Interview Simulation | 7 | Full mock interview: HLD, C# LLD, cross-questioning, failure scenarios, performance optimization, tradeoffs |
 | | 7.5 | [Angular Interview Handbook](./7.5-Angular-Interview-Handbook/) | Rapid-Fire Handbook | 10 | 70 Q&A: standalone, signals, change detection, routing, forms, RxJS, performance, real-world scenarios |
 | | 7.6 | [SOLID Principles Handbook](./7.6-SOLID-Principles-Handbook/) | Deep Dive Handbook | 5 | OCP & LSP deep dive, decision framework, real-world .NET scenarios, SOLID flowchart |
+| | 7.7 | [DSA Patterns Handbook](./7.7-DSA-Patterns-Handbook/) | Deep Dive Handbook | 11 | 10 essential patterns: HashMap, Two Sum, Binary Search, Sliding Window, Stack/Queue, Linked List, Tree, Intervals, Top K, LRU Cache + cheat sheet |
 
-**Total: 159 files across 22 domains in 7 groups**
+**Total: 170 files across 23 domains in 7 groups**
 
 ---
 
@@ -87,7 +88,8 @@ Go through the roadmap group by group. Each phase builds upon the previous:
 &emsp;  7.3 **.NET Core Interview Handbook** → 72 rapid-fire Q&A for senior backend engineers — ASP.NET Core, EF Core, DI, microservices, production debugging\
 &emsp;  7.4 **System Design Interview Simulation** → full mock interview: HLD → LLD → C# internals → failure cases → performance → tradeoffs\
 &emsp;  7.5 **Angular Interview Handbook** → 70 rapid-fire Q&A — standalone, signals, RxJS, change detection, real-world scenarios\
-&emsp;  7.6 **SOLID Principles Handbook** → OCP & LSP deep dive with decision framework and real-world .NET scenarios
+&emsp;  7.6 **SOLID Principles Handbook** → OCP & LSP deep dive with decision framework and real-world .NET scenarios\
+&emsp;  7.7 **DSA Patterns Handbook** → 10 essential DSA patterns with C# implementations, dry runs, interview variations, and backend analogies
 
 ### Revision Pass (Before Interviews)
 - Start with the `Scenarios-and-Rapid-Fire` files in each domain
