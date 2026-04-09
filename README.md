@@ -45,8 +45,9 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | | 7.6 | [SOLID Principles Handbook](./7.6-SOLID-Principles-Handbook/) | Deep Dive Handbook | 5 | OCP & LSP deep dive, decision framework, real-world .NET scenarios, SOLID flowchart |
 | | 7.7 | [DSA Patterns Handbook](./7.7-DSA-Patterns-Handbook/) | Deep Dive Handbook | 11 | 10 essential patterns: HashMap, Two Sum, Binary Search, Sliding Window, Stack/Queue, Linked List, Tree, Intervals, Top K, LRU Cache + cheat sheet |
 | | 7.8 | [Requirements Thinking Handbook](./7.8-Requirements-Thinking-Handbook/) | Deep Dive Handbook | 4 | CUIDEFS framework, FR vs NFR extraction, 10 system breakdowns, hidden requirement patterns, SCALP-DR mnemonic, prioritization, reusable cheat sheet |
+| **8. Career** | 8.1 | [New Company Onboarding Handbook](./8.1-New-Company-Onboarding-Handbook/) | Practical Handbook | 4 | 90-day action plan, day-by-day Week 1, 12-category note system, daily/weekly checklists, prioritization framework, milestone map, reusable templates |
 
-**Total: 174 files across 24 domains in 7 groups**
+**Total: 178 files across 25 domains in 8 groups**
 
 ---
 
@@ -92,6 +93,9 @@ Go through the roadmap group by group. Each phase builds upon the previous:
 &emsp;  7.6 **SOLID Principles Handbook** → OCP & LSP deep dive with decision framework and real-world .NET scenarios\
 &emsp;  7.7 **DSA Patterns Handbook** → 10 essential DSA patterns with C# implementations, dry runs, interview variations, and backend analogies\
 &emsp;  7.8 **Requirements Thinking Handbook** → how to extract functional and non-functional requirements from vague prompts before drawing any architecture
+
+**Group 8: Career & Professional Development**\
+&emsp;  8.1 **New Company Onboarding Handbook** → practical 90-day action plan for ramping up at a new company with checklists, note templates, and prioritization framework
 
 ### Revision Pass (Before Interviews)
 - Start with the `Scenarios-and-Rapid-Fire` files in each domain
