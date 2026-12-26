@@ -33,6 +33,7 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | **4. Ops & Infrastructure** | 4.1 | [Observability & Monitoring](./4.1-Observability-Monitoring-Logging/) | Interview Prep | 4 | Structured logging, tracing, metrics, CloudWatch |
 | | 4.2 | [Docker & AWS ECS](./4.2-Docker-and-AWS-ECS/) | Hands-on Guide | 4 | Containerization, Compose, Fargate, deployment pipelines |
 | | 4.3 | [LGTM Stack Handbook](./4.3-LGTM-Stack-Handbook/) | Deep Dive Handbook | 13 | Loki, Grafana, Tempo, Prometheus, OpenTelemetry, .NET integration, production setup, capstone |
+| | 4.4 | [Networking for Backend Engineers](./4.4-Networking-for-Backend-Engineers/) | Deep Dive + Hands-on Lab | 16 | IP/subnets, DNS, TCP/UDP, routing, firewalls/NAT, TLS, Docker/Kubernetes, RabbitMQ/PostgreSQL, VPC, ECS/EC2/Lambda, IIS, hybrid networking |
 | **5. Applied AI Engineering**| 5.1 | [AI Foundations](./5.1-AI-Foundations/) | Conceptual Guide | 4 | LLMs, embeddings, RAG architecture, Semantic Kernel |
 | | 5.2 | [RAG Handbook](./5.2-RAG-Handbook/) | Deep Dive Handbook | 10 | Complete RAG mentorship: chunking, embeddings, pgvector, manual pipeline, interview prep |
 | | 5.3 | [AI Production Engineering](./5.3-AI-Production-Engineering/) | Implementation Guide | 5 | Production RAG in .NET 8, pgvector, resilience, ECS deployment |
@@ -46,7 +47,7 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | | 7.7 | [DSA Patterns Handbook](./7.7-DSA-Patterns-Handbook/) | Deep Dive Handbook | 11 | 10 essential patterns: HashMap, Two Sum, Binary Search, Sliding Window, Stack/Queue, Linked List, Tree, Intervals, Top K, LRU Cache + cheat sheet |
 | | 7.8 | [Requirements Thinking Handbook](./7.8-Requirements-Thinking-Handbook/) | Deep Dive Handbook | 4 | CUIDEFS framework, FR vs NFR extraction, 10 system breakdowns, hidden requirement patterns, SCALP-DR mnemonic, prioritization, reusable cheat sheet |
 
-**Total: 174 files across 24 domains in 7 groups**
+**Total: 190 learning files across 25 domains in 7 groups**
 
 ---
 
@@ -73,7 +74,8 @@ Go through the roadmap group by group. Each phase builds upon the previous:
 **Group 4: Operations & Infrastructure**\
 &emsp;  4.1 **Observability** → how to operate and monitor it in production\
 &emsp;  4.2 **Docker & ECS** → how to containerize and ship it to AWS\
-&emsp;  4.3 **LGTM Stack Handbook** → complete LGTM mentorship: Loki, Grafana, Tempo, Prometheus, OpenTelemetry, .NET integration
+&emsp;  4.3 **LGTM Stack Handbook** → complete LGTM mentorship: Loki, Grafana, Tempo, Prometheus, OpenTelemetry, .NET integration\
+&emsp;  4.4 **Networking for Backend Engineers** → follow service traffic from DNS and TCP through containers, VPCs, IIS, and hybrid networks
 
 **Group 5: Applied AI Engineering**\
 &emsp;  5.1 **AI Foundations** → new paradigm, mental models, Semantic Kernel\
