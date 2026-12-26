@@ -45,8 +45,9 @@ Built with the mindset: *"If you understand WHY, you'll never forget HOW."*
 | | 7.5 | [Angular Interview Handbook](./7.5-Angular-Interview-Handbook/) | Rapid-Fire Handbook | 10 | 70 Q&A: standalone, signals, change detection, routing, forms, RxJS, performance, real-world scenarios |
 | | 7.6 | [SOLID Principles Handbook](./7.6-SOLID-Principles-Handbook/) | Deep Dive Handbook | 5 | OCP & LSP deep dive, decision framework, real-world .NET scenarios, SOLID flowchart |
 | | 7.7 | [DSA Patterns Handbook](./7.7-DSA-Patterns-Handbook/) | Deep Dive Handbook | 11 | 10 essential patterns: HashMap, Two Sum, Binary Search, Sliding Window, Stack/Queue, Linked List, Tree, Intervals, Top K, LRU Cache + cheat sheet |
+| | 7.8 | [Requirements Thinking Handbook](./7.8-Requirements-Thinking-Handbook/) | Deep Dive Handbook | 4 | CUIDEFS framework, FR vs NFR extraction, 10 system breakdowns, hidden requirement patterns, SCALP-DR mnemonic, prioritization, reusable cheat sheet |
 
-**Total: 186 learning files across 24 domains in 7 groups**
+**Total: 190 learning files across 25 domains in 7 groups**
 
 ---
 
@@ -91,7 +92,8 @@ Go through the roadmap group by group. Each phase builds upon the previous:
 &emsp;  7.4 **System Design Interview Simulation** → full mock interview: HLD → LLD → C# internals → failure cases → performance → tradeoffs\
 &emsp;  7.5 **Angular Interview Handbook** → 70 rapid-fire Q&A — standalone, signals, RxJS, change detection, real-world scenarios\
 &emsp;  7.6 **SOLID Principles Handbook** → OCP & LSP deep dive with decision framework and real-world .NET scenarios\
-&emsp;  7.7 **DSA Patterns Handbook** → 10 essential DSA patterns with C# implementations, dry runs, interview variations, and backend analogies
+&emsp;  7.7 **DSA Patterns Handbook** → 10 essential DSA patterns with C# implementations, dry runs, interview variations, and backend analogies\
+&emsp;  7.8 **Requirements Thinking Handbook** → how to extract functional and non-functional requirements from vague prompts before drawing any architecture
 
 ### Revision Pass (Before Interviews)
 - Start with the `Scenarios-and-Rapid-Fire` files in each domain
